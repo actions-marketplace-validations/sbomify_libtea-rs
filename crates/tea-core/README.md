@@ -37,4 +37,4 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 **Semver surface.** `url::Url`, `semver::Version` and `uuid::Uuid` appear in public signatures (`DestinationPolicy::check_url`, `ApiVersion::semver`, `TeaUuid::as_uuid`). They are re-exported as `libtea_core::{url, semver, uuid}`, so use those paths to get exactly the version this crate was built against. A major-version bump of any of the three is a breaking change of `libtea-core`.
 
-HTTP is in [`libtea-client`](https://crates.io/crates/libtea-client). The workspace guide is at <https://github.com/Mehrn0ush/libtea-rs>.
+HTTP is in [`libtea-client`](https://crates.io/crates/libtea-client). The workspace guide is at <https://github.com/sbomify/libtea-rs>.

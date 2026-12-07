@@ -362,9 +362,7 @@ fn a_matching_release_is_installed_cached_and_fetched_without_credentials() {
     let log = sandbox.log("curl.log");
     for line in log.lines().filter(|l| l.starts_with("URL ")) {
         assert!(
-            line.starts_with(
-                "URL https://github.com/Mehrn0ush/libtea-rs/releases/download/v0.1.0/"
-            ),
+            line.starts_with("URL https://github.com/sbomify/libtea-rs/releases/download/v0.1.0/"),
             "{line}"
         );
     }
@@ -521,9 +519,12 @@ fn the_attestation_is_verified_against_this_repository_and_workflow() {
     assert!(out.status.success(), "{}", text(&out.stderr));
     let call = sandbox.log("gh.log");
     assert!(call.contains("attestation verify"), "{call}");
-    assert!(call.contains("--repo Mehrn0ush/libtea-rs"), "{call}");
+    // 0.1.0 was released before the move to sbomify: its attestation names
+    // Mehrn0ush/libtea-rs and GitHub lists it under that account.
+    assert!(call.contains("--owner Mehrn0ush "), "{call}");
+    assert!(!call.contains("--repo"), "{call}");
     assert!(
-        call.contains("--signer-workflow Mehrn0ush/libtea-rs/.github/workflows/release.yml"),
+        call.contains("--signer-workflow Mehrn0ush/libtea-rs/.github/workflows/release.yml "),
         "{call}"
     );
     assert!(sandbox
@@ -577,11 +578,66 @@ fn the_attestation_must_be_for_this_release_tag() {
         "the tag ref is part of the check: {call}"
     );
     // Repository and workflow are still pinned.
-    assert!(call.contains("--repo Mehrn0ush/libtea-rs"), "{call}");
+    assert!(call.contains("--owner Mehrn0ush "), "{call}");
     assert!(
-        call.contains("--signer-workflow Mehrn0ush/libtea-rs/.github/workflows/release.yml"),
+        call.contains("--signer-workflow Mehrn0ush/libtea-rs/.github/workflows/release.yml "),
         "{call}"
     );
+}
+
+/// The signing repository follows from the version, never from a free choice:
+/// 0.x releases were attested as Mehrn0ush/libtea-rs before the project moved,
+/// CalVer releases are attested as sbomify/libtea-rs. Either name of the
+/// project gives the same identity; any other repository is its own signer.
+#[test]
+fn the_attestation_identity_follows_the_version_for_this_project_only() {
+    let sandbox = Sandbox::new("attest-identity");
+    let old = sandbox.make_release("0.2.3", "x86_64-unknown-linux-gnu");
+    let calver = sandbox.make_release("26.12.0", "x86_64-unknown-linux-gnu");
+    let old = sandbox.path("release").join(old).display().to_string();
+    let calver = sandbox.path("release").join(calver).display().to_string();
+    sandbox.install_gh(0);
+    let mehrn0ush = "--owner Mehrn0ush --signer-workflow Mehrn0ush/libtea-rs/.github/workflows/release.yml --source-ref refs/tags/v0.2.3";
+    let sbomify = "--repo sbomify/libtea-rs --signer-workflow sbomify/libtea-rs/.github/workflows/release.yml --source-ref refs/tags/v26.12.0";
+    let cases: [(&str, &str, Option<&str>, String); 8] = [
+        (&old, "0.2.3", None, mehrn0ush.to_owned()),
+        (&old, "0.2.3", Some("sbomify/libtea-rs"), mehrn0ush.to_owned()),
+        (&old, "0.2.3", Some("Mehrn0ush/libtea-rs"), mehrn0ush.to_owned()),
+        (&calver, "26.12.0", None, sbomify.to_owned()),
+        (&calver, "26.12.0", Some("sbomify/libtea-rs"), sbomify.to_owned()),
+        (&calver, "26.12.0", Some("Mehrn0ush/libtea-rs"), sbomify.to_owned()),
+        (
+            &old,
+            "0.2.3",
+            Some("example/libtea-rs"),
+            "--repo example/libtea-rs --signer-workflow example/libtea-rs/.github/workflows/release.yml --source-ref refs/tags/v0.2.3".to_owned(),
+        ),
+        (
+            &calver,
+            "26.12.0",
+            Some("example/libtea-rs"),
+            "--repo example/libtea-rs --signer-workflow example/libtea-rs/.github/workflows/release.yml --source-ref refs/tags/v26.12.0".to_owned(),
+        ),
+    ];
+    for (archive, version, repo, flags) in cases {
+        fs::write(sandbox.path("gh.log"), "").unwrap();
+        let mut env = vec![("ARCHIVE_PATH", archive), ("VERSION", version)];
+        if let Some(repo) = repo {
+            env.push(("REPO", repo));
+        }
+        let out = run(&sandbox, "verify-attestation.sh", &env, true);
+        assert!(
+            out.status.success(),
+            "{repo:?} {version}: {}",
+            text(&out.stderr)
+        );
+        let call = sandbox.log("gh.log");
+        assert_eq!(
+            call,
+            format!("attestation verify {archive} {flags}\n"),
+            "{repo:?} {version}"
+        );
+    }
 }
 
 #[test]

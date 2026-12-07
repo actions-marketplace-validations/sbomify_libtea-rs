@@ -18,7 +18,7 @@ release notes before it takes effect.
 ## Reporting a vulnerability
 
 Report privately through GitHub private vulnerability reporting:
-<https://github.com/Mehrn0ush/libtea-rs/security/advisories/new>. Do **not**
+<https://github.com/sbomify/libtea-rs/security/advisories/new>. Do **not**
 open a public issue for an unfixed vulnerability.
 
 Please include: affected crate and version, reproduction steps, and impact.

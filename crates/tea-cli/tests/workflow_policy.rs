@@ -1342,8 +1342,11 @@ fn the_image_job_checks_the_archives_before_it_builds_and_pushes() {
     let (verify, verify_step) = image_step(&steps, "Verify the release attestation");
     for flag in [
         r#"gh attestation verify "$file" --bundle "libtea-$VERSION.sigstore.json""#,
-        "--repo Mehrn0ush/libtea-rs",
-        "--signer-workflow Mehrn0ush/libtea-rs/.github/workflows/release.yml",
+        // Only releases built in sbomify/libtea-rs get an image (0.2.3 and
+        // earlier, attested as Mehrn0ush/libtea-rs, get none), so the bundle
+        // must name sbomify.
+        "--repo sbomify/libtea-rs",
+        "--signer-workflow sbomify/libtea-rs/.github/workflows/release.yml",
         r#"--source-ref "refs/tags/v$VERSION""#,
         "--deny-self-hosted-runners",
     ] {
@@ -1375,8 +1378,8 @@ fn the_image_job_checks_the_archives_before_it_builds_and_pushes() {
         .is_some_and(|u| u.starts_with("actions/attest-build-provenance@")));
     let (check, check_step) = image_step(&steps, "Verify the pushed image");
     for flag in [
-        r#"gh attestation verify "oci://$image""#,
-        "--signer-workflow Mehrn0ush/libtea-rs/.github/workflows/image.yml",
+        r#"gh attestation verify "oci://$image" --repo sbomify/libtea-rs"#,
+        "--signer-workflow sbomify/libtea-rs/.github/workflows/image.yml",
         r#"--source-ref "refs/tags/v$VERSION""#,
         "--deny-self-hosted-runners",
     ] {
@@ -1487,9 +1490,12 @@ fn the_image_gets_one_version_tag_that_is_never_moved() {
     let text = image_workflow();
     let code = code_lines(&text).join("\n");
     assert!(!code.contains("latest"), "no moving tags");
+    // The image and every identity it is checked against are sbomify's; the
+    // old repository name (Mehrn0ush/libtea-rs) never published an image.
+    assert!(!text.to_ascii_lowercase().contains("mehrn0ush"));
     let steps = image_steps();
     let (_, push) = image_step(&steps, "Push the image");
-    assert!(push.run.contains("image=ghcr.io/mehrn0ush/libtea\n"));
+    assert!(push.run.contains("image=ghcr.io/sbomify/libtea\n"));
     assert!(push.run.contains(
         r#"skopeo copy --all --preserve-digests --authfile "$auth" "oci:$RUNNER_TEMP/oci:$VERSION" "docker://$image:$VERSION""#
     ));
@@ -1505,7 +1511,7 @@ fn the_image_gets_one_version_tag_that_is_never_moved() {
     let (_, attest) = image_step(&steps, "Attest the image");
     assert!(attest
         .raw
-        .contains("subject-name: ghcr.io/mehrn0ush/libtea\n"));
+        .contains("subject-name: ghcr.io/sbomify/libtea\n"));
     assert!(attest
         .raw
         .contains("subject-digest: ${{ steps.build.outputs.digest }}\n"));

@@ -302,7 +302,7 @@ done
     // Supplier and SBOM author for the document and the workspace's own crates.
     let supplier = serde_json::json!({
         "name": "libtea-rs project",
-        "url": ["https://github.com/Mehrn0ush/libtea-rs"],
+        "url": ["https://github.com/sbomify/libtea-rs"],
     });
     assert_eq!(doc["metadata"]["supplier"], supplier);
     assert_eq!(
@@ -327,15 +327,15 @@ done
         [
             (
                 "security-contact",
-                "https://github.com/Mehrn0ush/libtea-rs/security/advisories/new"
+                "https://github.com/sbomify/libtea-rs/security/advisories/new"
             ),
             (
                 "advisories",
-                "https://github.com/Mehrn0ush/libtea-rs/security/advisories"
+                "https://github.com/sbomify/libtea-rs/security/advisories"
             ),
             (
                 "exploitability-statement",
-                "https://raw.githubusercontent.com/Mehrn0ush/libtea-rs/main/vex/libtea.vex.cdx.json"
+                "https://raw.githubusercontent.com/sbomify/libtea-rs/master/vex/libtea.vex.cdx.json"
             ),
         ]
     );
@@ -368,9 +368,26 @@ fn binstall_value(section: &str, key: &str) -> String {
     panic!("{key} missing from {section}");
 }
 
+/// The `repository` of `[workspace.package]`, which every crate inherits and
+/// binstall substitutes for `{ repo }`.
+fn workspace_repository() -> String {
+    let manifest = std::fs::read_to_string(root().join("Cargo.toml")).unwrap();
+    let mut current = "";
+    for line in manifest.lines() {
+        if line.starts_with('[') {
+            current = line;
+        } else if current == "[workspace.package]" {
+            if let Some(rest) = line.strip_prefix("repository = ") {
+                return rest.trim_matches('"').to_owned();
+            }
+        }
+    }
+    panic!("repository missing from [workspace.package]");
+}
+
 fn render(template: &str, target: &str, ext: &str) -> String {
     template
-        .replace("{ repo }", "https://github.com/Mehrn0ush/libtea-rs")
+        .replace("{ repo }", &workspace_repository())
         .replace("{ version }", "0.1.0")
         .replace("{ target }", target)
         .replace("{ bin }", "libtea")
@@ -380,6 +397,12 @@ fn render(template: &str, target: &str, ext: &str) -> String {
 #[test]
 fn binstall_metadata_names_the_release_archives() {
     let Some(py) = python() else { return };
+    // binstall builds the URL from the crate's `repository`: the project's
+    // home, sbomify/libtea-rs, where the release archives are.
+    assert_eq!(
+        workspace_repository(),
+        "https://github.com/sbomify/libtea-rs"
+    );
     let base = "[package.metadata.binstall]";
     let windows = "[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]";
     assert_eq!(binstall_value(base, "pkg-fmt"), "tgz");
@@ -406,7 +429,7 @@ fn binstall_metadata_names_the_release_archives() {
         assert_eq!(
             url,
             format!(
-                "https://github.com/Mehrn0ush/libtea-rs/releases/download/v0.1.0/{}",
+                "https://github.com/sbomify/libtea-rs/releases/download/v0.1.0/{}",
                 archive.file_name().unwrap().to_str().unwrap()
             )
         );
@@ -479,7 +502,7 @@ fn homebrew_formula_uses_the_darwin_and_musl_archives_from_sha256sums() {
     let formula = String::from_utf8(out.stdout).unwrap();
     for (index, target) in targets.iter().enumerate() {
         let url = format!(
-            "url \"https://github.com/Mehrn0ush/libtea-rs/releases/download/v0.1.0/libtea-0.1.0-{target}.tar.gz\"\n      sha256 \"{:064x}\"",
+            "url \"https://github.com/sbomify/libtea-rs/releases/download/v0.1.0/libtea-0.1.0-{target}.tar.gz\"\n      sha256 \"{:064x}\"",
             index + 1
         );
         assert!(formula.contains(&url), "{target} missing:\n{formula}");

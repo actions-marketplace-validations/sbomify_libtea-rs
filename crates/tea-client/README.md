@@ -116,4 +116,4 @@ By default the client requires an advertised API version equal to a supported on
 
 Checksum `IntegrityOutcome::Verified` covers decoded artifact bytes only. It does not establish publisher authenticity. With the `signature-keys` feature, `signature::KeyVerifier` checks raw Ed25519 and ECDSA P-256 detached signatures over the decoded bytes under `PublicKey`s the caller supplies, and nothing else; OpenPGP, CMS and Sigstore verification are not implemented. Without the feature, signature downloads are not cryptographically interpreted.
 
-The workspace guide is at <https://github.com/Mehrn0ush/libtea-rs>.
+The workspace guide is at <https://github.com/sbomify/libtea-rs>.

@@ -4,7 +4,7 @@
 [![crates.io: libtea-client](https://img.shields.io/crates/v/libtea-client?label=libtea-client)](https://crates.io/crates/libtea-client)
 [![docs.rs: libtea-core](https://img.shields.io/docsrs/libtea-core?label=docs.rs%20core)](https://docs.rs/libtea-core)
 [![docs.rs: libtea-client](https://img.shields.io/docsrs/libtea-client?label=docs.rs%20client)](https://docs.rs/libtea-client)
-[![CI](https://github.com/sbomify/libtea-rs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sbomify/libtea-rs/actions/workflows/ci.yml?query=branch%3Amain)
+[![CI](https://github.com/sbomify/libtea-rs/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/sbomify/libtea-rs/actions/workflows/ci.yml?query=branch%3Amaster)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17030/badge)](https://www.bestpractices.dev/projects/17030)
 [![OpenSSF Baseline](https://www.bestpractices.dev/projects/17030/baseline)](https://www.bestpractices.dev/projects/17030)
@@ -296,7 +296,7 @@ cargo test --workspace --all-targets --locked
 
 ## Issues
 
-Report bugs and interoperability results as GitHub issues on [sbomify/libtea-rs](https://github.com/Mehrn0ush/libtea-rs). Do not post credentials or unfixed vulnerabilities.
+Report bugs and interoperability results as GitHub issues on [sbomify/libtea-rs](https://github.com/sbomify/libtea-rs). Do not post credentials or unfixed vulnerabilities.
 
 ## License
 

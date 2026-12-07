@@ -6,7 +6,7 @@
 #       TARGET       from resolve-target.sh                       required
 #       ARCHIVE      archive file name from resolve-target.sh     required
 #       EXE          "" or ".exe"                                  required
-#       REPO         owner/name, default Mehrn0ush/libtea-rs
+#       REPO         owner/name, default sbomify/libtea-rs
 #       INSTALL_DIR  where the binary goes                        required
 #       CACHE_DIR    where archives are kept between runs         required
 #       RELEASE_BASE_URL  override of https://github.com/$REPO/releases/download/v$VERSION
@@ -28,7 +28,7 @@ for name in VERSION TARGET ARCHIVE INSTALL_DIR CACHE_DIR; do
   [[ -n "${!name:-}" ]] || die "$name is not set"
 done
 valid_version "$VERSION" || die "invalid version"
-repo="${REPO:-Mehrn0ush/libtea-rs}"
+repo="${REPO:-sbomify/libtea-rs}"
 valid_repo "$repo" || die "repo must look like owner/name"
 [[ "$ARCHIVE" =~ ^libtea-[0-9A-Za-z._-]+\.(tar\.gz|zip)$ ]] || die "unexpected archive name"
 [[ "$TARGET" =~ ^[A-Za-z0-9_]+(-[A-Za-z0-9_]+){2,3}$ ]] || die "unexpected target"

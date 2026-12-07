@@ -9,7 +9,6 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
-homepage = "https://github.com/Mehrn0ush/libtea-rs"
 # Published from 0.2.0 (docs/design/cli-publish.md). The tests read files
 # from the repository (docs, scripts, workflows), so they stay out of the
 # package; Cargo.lock is added by `cargo package` for `cargo install --locked`.

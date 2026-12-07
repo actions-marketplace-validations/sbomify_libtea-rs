@@ -18,10 +18,10 @@ libtea --version
 ```
 
 This builds from the source published on crates.io. Unlike the release
-archives on [GitHub Releases](https://github.com/Mehrn0ush/libtea-rs/releases),
+archives on [GitHub Releases](https://github.com/sbomify/libtea-rs/releases),
 it involves no checksum file and no build-provenance attestation. The archives
 and how to verify them are described in
-[`docs/installing.md`](https://github.com/Mehrn0ush/libtea-rs/blob/main/docs/installing.md).
+[`docs/installing.md`](https://github.com/sbomify/libtea-rs/blob/master/docs/installing.md).
 
 ## Commands
 
@@ -37,11 +37,11 @@ libtea inspect 'tei://demo.rearmhq.com/uuid/b9f115fb-6688-4a3f-a262-3acc04e1fc9e
 
 What the CLI promises to keep stable, as semver while 0.x, is its command
 names, flags and exit codes
-([`docs/cli-exit-codes.md`](https://github.com/Mehrn0ush/libtea-rs/blob/main/docs/cli-exit-codes.md)),
+([`docs/cli-exit-codes.md`](https://github.com/sbomify/libtea-rs/blob/master/docs/cli-exit-codes.md)),
 its `--json` output
-([`docs/cli-json.md`](https://github.com/Mehrn0ush/libtea-rs/blob/main/docs/cli-json.md))
+([`docs/cli-json.md`](https://github.com/sbomify/libtea-rs/blob/master/docs/cli-json.md))
 and the lock-file format
-([`docs/lock-file.md`](https://github.com/Mehrn0ush/libtea-rs/blob/main/docs/lock-file.md)).
+([`docs/lock-file.md`](https://github.com/sbomify/libtea-rs/blob/master/docs/lock-file.md)).
 The crate has no Rust API.
 
 Credentials come from `TEA_API_KEY_ID` and `TEA_API_KEY_SECRET`.

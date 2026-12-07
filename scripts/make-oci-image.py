@@ -30,7 +30,7 @@ import tarfile
 
 VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 REVISION_RE = re.compile(r"^[0-9a-f]{40}$")
-SOURCE = "https://github.com/Mehrn0ush/libtea-rs"
+SOURCE = "https://github.com/sbomify/libtea-rs"
 
 INDEX = "application/vnd.oci.image.index.v1+json"
 MANIFEST = "application/vnd.oci.image.manifest.v1+json"

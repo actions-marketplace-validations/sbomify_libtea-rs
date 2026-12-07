@@ -112,6 +112,47 @@ fn the_action_is_composite_and_has_the_documented_inputs() {
     );
 }
 
+/// Releases come from sbomify/libtea-rs, the project's home since it moved
+/// from Mehrn0ush/libtea-rs. The input's default and the scripts' fallback
+/// agree, and both download and attestation steps receive the input.
+/// Which identity an attestation must carry for each version is tested in
+/// `action_scripts.rs`.
+#[test]
+fn releases_come_from_sbomify_by_default() {
+    let text = action();
+    let lines = code_lines(&text);
+    let at = lines
+        .iter()
+        .position(|l| *l == "  repository:")
+        .expect("repository input");
+    let default = lines[at + 1..]
+        .iter()
+        .take_while(|l| indent(l) > 2)
+        .find_map(|l| l.trim().strip_prefix("default: "))
+        .expect("repository default");
+    assert_eq!(default, "sbomify/libtea-rs");
+    for script in ["fetch-and-verify.sh", "verify-attestation.sh"] {
+        let body = std::fs::read_to_string(root().join("scripts/action").join(script)).unwrap();
+        assert!(
+            body.contains("repo=\"${REPO:-sbomify/libtea-rs}\"\n"),
+            "{script}"
+        );
+    }
+    for name in [
+        "Download and verify the release archive",
+        "Verify the build-provenance attestation",
+    ] {
+        let step = steps(&text)
+            .into_iter()
+            .find(|s| s.name == name)
+            .unwrap_or_else(|| panic!("{name}"));
+        assert!(
+            step.raw.contains("REPO: ${{ inputs.repository }}\n"),
+            "{name}"
+        );
+    }
+}
+
 #[test]
 fn credentials_are_inputs_that_only_the_final_step_reads() {
     let text = action();
@@ -453,6 +494,17 @@ fn the_installation_docs_pin_the_attestation_to_the_tag() {
     ] {
         assert!(command.contains(flag), "`{flag}` missing from:\n{command}");
     }
+    // CalVer releases are signed in sbomify/libtea-rs; 0.1.0 to 0.2.3 were
+    // signed before the move, as Mehrn0ush/libtea-rs, and are found by owner.
+    assert!(
+        command.contains(
+            "--repo sbomify/libtea-rs \\\n  --signer-workflow sbomify/libtea-rs/.github/workflows/release.yml \\\n"
+        ),
+        "{command}"
+    );
+    assert!(docs.contains(
+        "  --owner Mehrn0ush \\\n  --signer-workflow Mehrn0ush/libtea-rs/.github/workflows/release.yml \\\n  --source-ref \"refs/tags/v$VERSION\"\n"
+    ));
     // The checklist makes the settings that back the workflow explicit.
     let checklist = std::fs::read_to_string(root().join("docs/release-checklist.md")).unwrap();
     for needed in [

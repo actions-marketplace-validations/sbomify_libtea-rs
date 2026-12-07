@@ -1,4 +1,4 @@
-# Container image: ghcr.io/mehrn0ush/libtea:X.Y.Z, made from the musl release
+# Container image: ghcr.io/sbomify/libtea:X.Y.Z, made from the musl release
 # archives of a published release (docs/design/container-image.md).
 #
 # Started only when a release is published, which the maintainer does by hand
@@ -109,8 +109,8 @@ jobs:
           cd "$RUNNER_TEMP/release"
           for file in SHA256SUMS "libtea-$VERSION-x86_64-unknown-linux-musl.tar.gz" "libtea-$VERSION-aarch64-unknown-linux-musl.tar.gz"; do
             gh attestation verify "$file" --bundle "libtea-$VERSION.sigstore.json" \
-              --repo Mehrn0ush/libtea-rs \
-              --signer-workflow Mehrn0ush/libtea-rs/.github/workflows/release.yml \
+              --repo sbomify/libtea-rs \
+              --signer-workflow sbomify/libtea-rs/.github/workflows/release.yml \
               --source-ref "refs/tags/v$VERSION" --deny-self-hosted-runners
             echo "verified $file"
           done
@@ -161,7 +161,7 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           set -euo pipefail
-          image=ghcr.io/mehrn0ush/libtea
+          image=ghcr.io/sbomify/libtea
           auth="$HOME/.docker/config.json"
           if skopeo inspect --authfile "$auth" --raw "docker://$image:$VERSION" > "$RUNNER_TEMP/existing.json" 2>/dev/null; then
             existing="sha256:$(sha256sum < "$RUNNER_TEMP/existing.json" | cut -d ' ' -f 1)"
@@ -181,7 +181,7 @@ jobs:
       - name: Attest the image
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-name: ghcr.io/mehrn0ush/libtea
+          subject-name: ghcr.io/sbomify/libtea
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
       # What a user runs (docs/design/container-image.md, "Goal").
@@ -192,9 +192,9 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           set -euo pipefail
-          image="ghcr.io/mehrn0ush/libtea@$DIGEST"
-          gh attestation verify "oci://$image" --repo Mehrn0ush/libtea-rs \
-            --signer-workflow Mehrn0ush/libtea-rs/.github/workflows/image.yml \
+          image="ghcr.io/sbomify/libtea@$DIGEST"
+          gh attestation verify "oci://$image" --repo sbomify/libtea-rs \
+            --signer-workflow sbomify/libtea-rs/.github/workflows/image.yml \
             --source-ref "refs/tags/v$VERSION" --deny-self-hosted-runners
           out=$(podman run --rm --network none "$image" --version)
           if [[ "$out" != "libtea $VERSION" ]]; then
