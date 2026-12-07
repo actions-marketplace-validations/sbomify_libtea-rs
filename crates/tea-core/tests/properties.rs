@@ -80,4 +80,25 @@ proptest! {
     fn discovery_json_does_not_panic(input in ".{0,200}") {
         let _ = WellKnownDocument::parse(input.as_bytes());
     }
+
+    /// The lenient algorithm parse differs from the exact one only by mapping
+    /// a `_` spelling to a known name; everything else is kept as written.
+    #[test]
+    fn lenient_checksum_algorithm_only_maps_underscores_to_known_names(
+        input in "(SHA|SHA3|BLAKE2b|BLAKE3|sha|MD5|[A-Za-z0-9]{0,4})[-_]{0,2}(1|256|384|512|[0-9]{0,3})[-_]{0,1}",
+    ) {
+        use libtea_core::{enums::EnumKnowledge, ChecksumAlgorithm};
+        let exact = ChecksumAlgorithm::from_wire(&input);
+        let lenient = ChecksumAlgorithm::from_wire_lenient(&input);
+        if exact.knowledge() == EnumKnowledge::Known {
+            prop_assert_eq!(&lenient, &exact);
+        } else if lenient.knowledge() == EnumKnowledge::Known {
+            prop_assert!(input.contains('_'));
+            prop_assert_eq!(lenient.as_str(), input.replace('_', "-"));
+            prop_assert_eq!(ChecksumAlgorithm::from_wire(lenient.as_str()), lenient.clone());
+        } else {
+            prop_assert_eq!(&lenient, &ChecksumAlgorithm::Other(input.clone()));
+        }
+        prop_assert_eq!(ChecksumAlgorithm::from_wire_lenient(lenient.as_str()), lenient);
+    }
 }

@@ -30,7 +30,7 @@ libtea-cli             (commands, offline conformance report)
 - TEI types outside the registry parse and remain valid. Registry checks apply only to known types.
 - Artifact types, update reasons, and other OpenAPI enums keep unknown strings.
 - API versions other than `1.0.0` are selected when the caller lists them in `SupportedApi`.
-- Checksum algorithms outside the registry are `ChecksumAlgorithm::Other` and produce `IntegrityOutcome::Unsupported`.
+- Checksum algorithms outside the registry are `ChecksumAlgorithm::Other` and produce `IntegrityOutcome::Unsupported`. Artifact metadata is read with `ChecksumAlgorithm::from_wire_lenient`, which maps the underscore spelling of a known algorithm (`SHA_256`) to it; unknown names stay `Other` as written.
 
 Well-known documents and discovery entries accept unknown fields at every level (tested in `crates/tea-core/tests/discovery_tolerance.rs`), although the upstream schemas set `additionalProperties: false`; the client is deliberately tolerant of what servers send. The lock file and cache entries are our own formats and reject unknown fields.
 

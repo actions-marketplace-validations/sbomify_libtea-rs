@@ -21,6 +21,18 @@ pub enum EnumKnowledge {
 
 macro_rules! wire_enum {
     ($(#[$meta:meta])* $name:ident { $($var:ident => $wire:literal),+ $(,)? }) => {
+        wire_enum!(@base $(#[$meta])* $name { $($var => $wire),+ });
+
+        impl<'de> Deserialize<'de> for $name {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                let value = String::deserialize(deserializer)?;
+                Ok(Self::from_wire(&value))
+            }
+        }
+    };
+    // Everything but `Deserialize`, for an enum that reads its wire value
+    // through its own parser.
+    (@base $(#[$meta:meta])* $name:ident { $($var:ident => $wire:literal),+ $(,)? }) => {
         $(#[$meta])*
         ///
         /// Unknown wire values are kept in [`Self::Other`].
@@ -73,13 +85,6 @@ macro_rules! wire_enum {
         impl Serialize for $name {
             fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
                 serializer.serialize_str(self.as_str())
-            }
-        }
-
-        impl<'de> Deserialize<'de> for $name {
-            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-                let value = String::deserialize(deserializer)?;
-                Ok(Self::from_wire(&value))
             }
         }
     };
@@ -178,8 +183,12 @@ wire_enum!(
     InvalidPageToken => "INVALID_PAGE_TOKEN",
 });
 
-wire_enum!(
+wire_enum!(@base
     /// `checksum-type`: the algorithm of a declared checksum.
+    ///
+    /// Deserializing reads through [`Self::from_wire_lenient`], so the
+    /// underscore spelling of a known algorithm (`SHA_256`) is accepted;
+    /// serializing always writes the spelling listed here.
     ChecksumAlgorithm {
     Sha1 => "SHA-1",
     Sha256 => "SHA-256",
@@ -195,6 +204,46 @@ wire_enum!(
 });
 
 impl ChecksumAlgorithm {
+    /// Parse a `checksum-type` value, also accepting the underscore spelling
+    /// of a known algorithm.
+    ///
+    /// Some servers write `SHA_256`, `SHA3_512` or `BLAKE2b_256` for the
+    /// pinned `SHA-256`, `SHA3-512` and `BLAKE2b-256`. When `value` is not a
+    /// listed name, every `_` is replaced by `-`, and the result is used only
+    /// if it is then a listed name exactly. Case is not changed: `sha_256`
+    /// and `Sha-256` stay [`Self::Other`], as in py-libtea. Any other unknown
+    /// value is kept unchanged in [`Self::Other`]. [`Self::as_str`] returns
+    /// the pinned spelling, so the alias is never written back.
+    ///
+    /// [`Self::from_wire`] stays exact. Checksums in artifact metadata are
+    /// read with this function; the lock file and TEI `hash` identifiers use
+    /// [`Self::from_wire`].
+    ///
+    /// **Experimental:** may change in any release.
+    ///
+    /// ```
+    /// use libtea_core::ChecksumAlgorithm;
+    ///
+    /// assert_eq!(ChecksumAlgorithm::from_wire_lenient("SHA_256"), ChecksumAlgorithm::Sha256);
+    /// assert_eq!(ChecksumAlgorithm::from_wire_lenient("SHA_256").as_str(), "SHA-256");
+    /// assert_eq!(
+    ///     ChecksumAlgorithm::from_wire_lenient("sha_256"),
+    ///     ChecksumAlgorithm::Other("sha_256".to_owned())
+    /// );
+    /// ```
+    #[must_use]
+    pub fn from_wire_lenient(value: &str) -> Self {
+        match Self::from_wire(value) {
+            Self::Other(_) if value.contains('_') => {
+                match Self::from_wire(&value.replace('_', "-")) {
+                    Self::Other(_) => Self::Other(value.to_owned()),
+                    known => known,
+                }
+            }
+            parsed => parsed,
+        }
+    }
+
     /// Digest size in bytes for algorithms listed in `checksum-type`.
     #[must_use]
     pub fn digest_len(&self) -> Option<usize> {
@@ -220,6 +269,13 @@ impl ChecksumAlgorithm {
             Self::Other(name) => name.eq_ignore_ascii_case("MD5"),
             _ => false,
         }
+    }
+}
+
+impl<'de> Deserialize<'de> for ChecksumAlgorithm {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        Ok(Self::from_wire_lenient(&value))
     }
 }
 

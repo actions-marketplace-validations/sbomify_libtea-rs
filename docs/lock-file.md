@@ -57,7 +57,7 @@ fragment removed, and the library refuses to write or read a lock whose
 | `type` | The artifact type as published (for example `BOM`). |
 | `mediaType` | The format's media type. |
 | `size` | Decoded bytes, counted while downloading. |
-| `checksums` | The declared checksums (`algorithm`, lowercase hex `value`), sorted. |
+| `checksums` | The declared checksums (`algorithm`, lowercase hex `value`), sorted. A known algorithm is written with its TEA 1.0.0 name (`SHA-256`), also when the server sent the underscore spelling (`SHA_256`). Reading a lock does not map aliases: a name that is not a TEA name is kept as written. |
 | `integrity` | `Verified` (every declared checksum matched, at least one is not weak), `VerifiedWeakOnly` (all matched but all are SHA-1 and `--allow-weak-checksums` was given), or `NotDeclared` (the format declares none, so nothing was checked). A failed or partial check never reaches a lock: `sync` fails instead. |
 | `fetchedAt` | RFC 3339 UTC with `Z`. Ignored when locks are compared. |
 
