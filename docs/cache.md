@@ -49,7 +49,9 @@ CLI: `--cache-dir DIR` (or `LIBTEA_CACHE_DIR`), `--offline`,
 normalized by the URL parser (lowercase scheme and host, default port removed,
 dot-segments resolved) with the fragment and any userinfo removed; the query is
 kept as sent. The key id is the API key's *identifier*, hashed, never the
-secret. Two keys, or two origins, never share an entry.
+secret; with a static bearer token (`ClientBuilder::bearer_token`) it is the
+token, tagged and hashed, never stored. Two keys, two tokens, or two origins
+never share an entry.
 
 **Limits** (`CacheConfig`): 512 MiB total (oldest entries are removed first),
 64 MiB per entry (larger responses are simply not cached), entries older than

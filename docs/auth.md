@@ -10,6 +10,48 @@ baseline:
 2. Resource calls use `Authorization: Bearer <access_token>`.
 3. The access token is not inspected beyond storage and presentation.
 
+## Static bearer token
+
+A caller that already holds an access token, issued out of band, can skip the
+exchange: `ClientBuilder::bearer_token(BearerToken::new(token))`.
+
+- **No exchange.** The token is sent as `Authorization: Bearer <token>` from
+  the first request. `POST /token` is never called and nothing is cached or
+  refreshed.
+- **Same scope as an exchanged token.** It is attached only when the request
+  URL is under the versioned API prefix of the call **and** that origin
+  (`scheme://host:port`) is one this client may send credentials to: a base
+  passed to `Client::service`, or an endpoint learned from discovery when
+  `allow_discovered_credentials(true)` is set. An exchanged token reaches only
+  those origins because only they may receive the API key at `/token`; the
+  static token gets the same check explicitly. It is never sent to artifact or
+  signature URLs, to the well-known document, or to a redirect target outside
+  the prefix (tests in `crates/tea-client/tests/static_bearer.rs`).
+- **Not bound to one origin at construction.** `ApiKey` is not either; both
+  follow the per-client list of authorized origins above. A token that is
+  valid for one API only should be used with a client that is pointed at that
+  API only (one `Client::service` base, `allow_discovered_credentials` off).
+- **`401`.** With a `Bearer` challenge (any `error` value) there is nothing to
+  refresh, so the request fails once with
+  `ClientError::AuthenticationRequired`. A `401` without a `Bearer` challenge
+  is returned as `ClientError::Api` like any other status.
+- **Exclusive with `api_key`.** Setting both makes `ClientBuilder::build` fail
+  (`ClientError::Model`). There is no precedence rule to remember.
+- **Validation.** `build` also rejects an empty token or one that is not a
+  valid header value (a line break, for example). The error does not contain
+  the token.
+- **Plain HTTP.** Same as the API key: no separate rule. The destination
+  policy refuses `http://` unless the caller excepts that origin with
+  `DestinationPolicy::allow_origin`, and then the token is sent there like
+  every other request header.
+- **Cache.** Responses to requests that carried the token are not stored
+  unless `CacheConfig::with_authenticated(true)`; then they are keyed under a
+  hash of the token, so another token, an API key, or no credential never
+  shares the entry (`docs/cache.md`).
+
+The CLI does not take a static token yet; it still uses `TEA_API_KEY_ID` /
+`TEA_API_KEY_SECRET`.
+
 Other OAuth profiles (SAML, JWT bearer, token exchange, mutual TLS) are
 **not** implemented and not planned until an interoperability need appears.
 
@@ -98,7 +140,8 @@ requests to a healthy one (`hanging_token_origin_does_not_stall_waiters_or_other
 
 - Prefer `TEA_API_KEY_ID` / `TEA_API_KEY_SECRET` (CLI) or `ApiKey` constructed in
   process memory.
-- Do not log secrets. `Debug` for `ApiKey` redacts the secret. Token error paths
+- Do not log secrets. `Debug` for `ApiKey` redacts the secret and `Debug` for
+  `BearerToken` redacts the token. Token error paths
   are tested not to echo the secret (`token_error_text_omits_the_secret`,
   `hanging_token_endpoint_times_out_without_the_secret`). A server that puts
   the secret into its own `error` field is echoed verbatim in

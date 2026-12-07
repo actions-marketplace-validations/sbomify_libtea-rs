@@ -2,20 +2,20 @@
 
 ## Assets
 
-- API key identifier and secret, and the bearer token derived from them
+- API key identifier and secret, and the bearer token derived from them or set by the caller (`ClientBuilder::bearer_token`)
 - Artifact bytes and the checksum result that callers use to accept those bytes
 - The TEI and the API base a caller decided to trust
 - Local resources reachable if a server returns a URL the client then fetches
 
 ## Trust boundaries
 
-The caller trusts the initial TEI domain enough to request its well-known document, subject to the destination policy. Endpoints listed in that document are not automatically trusted with credentials. `allow_discovered_credentials` must be set before an API key is posted to a host that was not the origin the caller authorized through `Client::service` or `Client::discover`.
+The caller trusts the initial TEI domain enough to request its well-known document, subject to the destination policy. Endpoints listed in that document are not automatically trusted with credentials. `allow_discovered_credentials` must be set before an API key is posted to a host that was not the origin the caller authorized through `Client::service` or `Client::discover`. The same rule decides where a caller-supplied static bearer token (`ClientBuilder::bearer_token`) is sent.
 
 Artifact `url` and `signatureUrl` values are third-party fetches. They never receive the bearer token. Redirects are followed manually, up to the configured limit, and the token is attached only when the next URL is under the versioned API prefix on an authorized origin.
 
 ## Authentication
 
-The API key is form-urlencoded and then placed in the Basic credential for `POST /token`. Resource requests use `Authorization: Bearer`. Tokens are not logged. `Debug` for `ApiKey` and the token cache redacts the secret and the token. Debug request and response logs print URLs with userinfo and fragments removed and query values replaced by `redacted`. `ClientError::transport` drops the structured URL on a `reqwest::Error` (`without_url`) before storing text in `ClientError::Transport`. Residual absolute URLs in nested error text are rewritten only when the full whitespace-bounded token parses as a URL; otherwise the message is replaced with `request failed`. Quote boundaries and trailing punctuation are not treated as safe delimiters. Unit coverage is `url_redaction_tests` in `transport.rs`.
+The API key is form-urlencoded and then placed in the Basic credential for `POST /token`. Resource requests use `Authorization: Bearer`. Tokens are not logged. `Debug` for `ApiKey`, `BearerToken` and the token cache redacts the secret and the token. A static bearer token (`ClientBuilder::bearer_token`) is never exchanged or refreshed: it is attached under the same prefix and origin rule as an exchanged token, a `401` with a `Bearer` challenge returns `ClientError::AuthenticationRequired` without a retry, and setting it together with an API key fails at `build` (regressions in `crates/tea-client/tests/static_bearer.rs`). Debug request and response logs print URLs with userinfo and fragments removed and query values replaced by `redacted`. `ClientError::transport` drops the structured URL on a `reqwest::Error` (`without_url`) before storing text in `ClientError::Transport`. Residual absolute URLs in nested error text are rewritten only when the full whitespace-bounded token parses as a URL; otherwise the message is replaced with `request failed`. Quote boundaries and trailing punctuation are not treated as safe delimiters. Unit coverage is `url_redaction_tests` in `transport.rs`.
 
 A `401` with `WWW-Authenticate: Bearer`, with no error or with `error=invalid_token`, obtains a token and retries the resource request once. A challenge with another `error` value, including `insufficient_scope`, is not retried. If the retry is still `401`, the bearer token that retry presented is removed only when it is still the cached value for that origin. A newer token stored by another request is left in place. `403` is returned to the caller. The client does not call `/token` before a resource asks for a token. `POST /token` is not followed if it redirects.
 
