@@ -416,3 +416,45 @@ async fn authenticated_cache_entries_are_scoped_to_the_token() {
         assert!(!text.contains(TOKEN));
     }
 }
+
+#[tokio::test]
+async fn an_api_key_id_cannot_alias_a_bearer_cache_scope() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path(product_path()))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(product_json(), "application/json"))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let dir = Dir(std::env::temp_dir().join(format!("libtea-review-scope-{}", std::process::id())));
+    let cache = dir.0.join("cache");
+    let first = builder(&[&server])
+        .cache(CacheConfig::new(&cache).with_authenticated(true))
+        .bearer_token(BearerToken::new(TOKEN))
+        .build()
+        .unwrap();
+    first
+        .service(&server.uri(), "1.0.0")
+        .unwrap()
+        .get_product(ProductId::parse(PRODUCT_ID).unwrap())
+        .await
+        .unwrap();
+    let other = builder(&[&server])
+        .cache(CacheConfig::new(&cache).with_authenticated(true))
+        .offline(true)
+        .api_key(ApiKey::new(
+            format!("\0bearer-token\0{TOKEN}"),
+            "unrelated-secret",
+        ))
+        .build()
+        .unwrap();
+    let result = other
+        .service(&server.uri(), "1.0.0")
+        .unwrap()
+        .get_product(ProductId::parse(PRODUCT_ID).unwrap())
+        .await;
+    assert!(
+        matches!(result, Err(ClientError::Offline)),
+        "different auth mode reused cached bearer response: {result:?}"
+    );
+}

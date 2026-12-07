@@ -1052,15 +1052,16 @@ impl ClientInner {
 
     /// Identity that partitions the cache: the API key id, or for a static
     /// bearer token the token itself (hashed by `cache_key`, never stored).
-    /// The tag keeps a token from sharing a scope with an API key of the
-    /// same text.
-    fn cache_scope(&self) -> Option<std::borrow::Cow<'_, str>> {
+    /// Both kinds are tagged with a NUL-terminated kind name, and neither tag
+    /// is a prefix of the other, so no API key id can produce the scope of a
+    /// bearer token or the other way round, whatever text it contains.
+    fn cache_scope(&self) -> Option<String> {
         if let Some(key) = &self.credentials {
-            return Some(std::borrow::Cow::Borrowed(key.id.as_str()));
+            return Some(format!("api-key\0{}", key.id));
         }
         self.static_bearer
             .as_ref()
-            .map(|token| std::borrow::Cow::Owned(format!("\0bearer-token\0{}", token.value)))
+            .map(|token| format!("bearer-token\0{}", token.value))
     }
 
     /// A `304` confirmed the stored entry: take the new validators and
