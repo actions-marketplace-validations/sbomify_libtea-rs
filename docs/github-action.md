@@ -96,8 +96,20 @@ if it finds a non-empty one.
    `sbomify/libtea-rs` after 0.2.3, so the signer follows from `version`: a
    0.x release must be signed by `Mehrn0ush/libtea-rs` (its attestation is
    looked up under the `Mehrn0ush` account), a CalVer release by
-   `sbomify/libtea-rs`. No other identity is accepted for this project; a
-   `repository` that names a fork is checked against that fork. Action tags up
+   `sbomify/libtea-rs`. Names can be taken again by whoever recreates an
+   account or repository, so the step also reads the certificate of every
+   verified attestation (`gh attestation verify ... --format json --jq
+   '.[].verificationResult.signature.certificate | ...'`) and requires the
+   repository ID `1413287955`, which `sbomify/libtea-rs` kept from
+   `Mehrn0ush/libtea-rs`; no result, a missing field or another ID fails the
+   step. The 0.x identity applies only to the releases 0.1.0 to 0.2.3, each
+   pinned to the commit its tag points at (`sourceRepositoryDigest`, table in
+   `docs/installing.md`); any other 0.x version, or a version that is neither
+   one of them nor CalVer, fails before `gh` runs. No other identity is
+   accepted for this project. A `repository` that names a fork is checked
+   against that fork's name and workflow only, as its repository ID is not
+   known to the Action. To check by hand, see "Verify, then install" in
+   `docs/installing.md`. Action tags up
    to `v0.2.3` look the 0.x attestations up by repository, which GitHub no
    longer answers after the move; with `attestation: auto` or `required` they
    fail, so use an Action release from after the move.

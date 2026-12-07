@@ -99,6 +99,47 @@ gh attestation verify "libtea-$VERSION-$TARGET.tar.gz" \
 the certificate; `--signer-workflow` still pins the repository and the
 workflow that signed, and `--source-ref` the tag.
 
+These flags match names, and a name can be taken again: someone who recreated
+an account or repository under the old name could pass them. The certificate
+also carries the repository's numeric ID, which does not change with a rename
+or a transfer and is never reused. For either identity, check it: rerun step 2
+with `--format json` and print the ID and the commit from the certificate
+(not from the provenance statement, which the workflow writes):
+
+```sh
+gh attestation verify "libtea-$VERSION-$TARGET.tar.gz" \
+  --repo sbomify/libtea-rs \
+  --signer-workflow sbomify/libtea-rs/.github/workflows/release.yml \
+  --source-ref "refs/tags/v$VERSION" \
+  --format json \
+  --jq '.[].verificationResult.signature.certificate | [.sourceRepositoryIdentifier, .sourceRepositoryDigest] | @tsv'
+```
+
+(For 0.x, the flags are the `--owner Mehrn0ush` ones above.) Every line must
+start with `1413287955`, the ID of `sbomify/libtea-rs`, which it kept from
+`Mehrn0ush/libtea-rs`. The second column is the commit the release was built
+from. For 0.x releases it must be the commit of the tag:
+
+| Version | Commit |
+| --- | --- |
+| 0.1.0 | `42d04f8e7c3e4163aa41e07fe249eae651b06d2e` |
+| 0.1.1 | `1a3538f8e0ff8e6c7f74f2edd623b31e98ccc248` |
+| 0.1.2 | `9c77bed5585c300f7e84984cb49fba1937cc9d55` |
+| 0.1.3 | `cef847ae48f8eab385692647e9ae4d622d784ffb` |
+| 0.1.4 | `bcc9c7383b9a339ea9e5c31c689f17aadf315cde` |
+| 0.1.5 | `e5b19d364f3c2a409c8ffc2fb16e696c180ef892` |
+| 0.1.6 | `35eaf5033c3b903947c271fc7c692228f991bc34` |
+| 0.1.7 | `aa185288bc73180f4d02c5ee375148c61f9a89e4` |
+| 0.1.8 | `fce7a0150f9dd4f6eaeba28727651776e132258d` |
+| 0.2.0 | `6f7499db0ff1b540f3cf8aca444d31f96746ecd6` |
+| 0.2.1 | `4748a323db9effcb0529c8931781b6857d75afce` |
+| 0.2.2 | `4d3873fa8aaf21364c037de1659c37abda2aa9c0` |
+| 0.2.3 | `17a972f5f2066539ee67a514e2625d0b8ad9b5d3` |
+
+There are no other 0.x releases; treat any other 0.x version as not genuine.
+The GitHub Action makes both checks for you. This check was run with gh
+2.106.0 against the 0.1.5 and 0.2.3 archives.
+
 The `gh attestation verify` command above was verified with gh 2.103.3 and needs
 a `gh` that has `--source-ref`. With an older `gh`, check the signing workflow
 and tag with `--cert-identity` instead (it cannot be combined with
