@@ -48,7 +48,7 @@ release by hand. Low.
 **What it takes.** A `Dockerfile` that copies the verified musl binary into
 `FROM scratch` (the binary bundles its root certificates through
 `webpki-roots`, so it needs no OS certificate store), built in a workflow job
-after the attest job, pushed to `ghcr.io/sbomify/libtea`. That job needs
+after the attest job, pushed to `ghcr.io/sbomify/libtea-rs`. That job needs
 `packages: write` in the release workflow, and an image attestation
 (`actions/attest-build-provenance` with `push-to-registry: true`, which also
 needs `attestations: write` and `id-token: write`; the release workflow already
@@ -59,7 +59,7 @@ grow (`packages: write`), its policy tests (`workflow_policy.rs`) need new
 rules, and the image tag (`0.1.5`, never `latest` only) must match the release.
 
 **Supply chain.** Users can verify the image with `gh attestation verify
-oci://ghcr.io/sbomify/libtea:<tag>`; digests pin it. A `scratch` image has no
+oci://ghcr.io/sbomify/libtea-rs:<tag>`; digests pin it. A `scratch` image has no
 shell or package manager, so the attack surface is the binary itself. Root
 certificates are fixed at build time (true of the archives too): a revoked or
 added CA reaches users only with a new release.

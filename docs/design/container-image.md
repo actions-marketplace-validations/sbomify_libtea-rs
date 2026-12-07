@@ -12,7 +12,7 @@ replaces that note's "Docker image" section where they differ.
 
 ## Goal
 
-`ghcr.io/sbomify/libtea:X.Y.Z`, a multi-platform image (`linux/amd64`,
+`ghcr.io/sbomify/libtea-rs:X.Y.Z`, a multi-platform image (`linux/amd64`,
 `linux/arm64`) holding only the `libtea` binary from the release archives
 `libtea-X.Y.Z-x86_64-unknown-linux-musl.tar.gz` and
 `libtea-X.Y.Z-aarch64-unknown-linux-musl.tar.gz`, after they pass the
@@ -20,9 +20,9 @@ replaces that note's "Docker image" section where they differ.
 attestation, so this works:
 
 ```sh
-gh attestation verify oci://ghcr.io/sbomify/libtea:X.Y.Z --repo sbomify/libtea-rs \
+gh attestation verify oci://ghcr.io/sbomify/libtea-rs:X.Y.Z --repo sbomify/libtea-rs \
   --signer-workflow sbomify/libtea-rs/.github/workflows/image.yml --source-ref refs/tags/vX.Y.Z
-docker run --rm ghcr.io/sbomify/libtea:X.Y.Z --version
+docker run --rm ghcr.io/sbomify/libtea-rs:X.Y.Z --version
 ```
 
 Nothing is compiled for the image. The binary in it is byte-for-byte the one
@@ -125,10 +125,10 @@ reads the job's `GITHUB_TOKEN` from stdin.
    `skopeo copy --all --preserve-digests` pushes the layout as is. Then the
    registry must serve this digest for the tag.
 9. `actions/attest-build-provenance` with `subject-name:
-   ghcr.io/sbomify/libtea`, `subject-digest:` the digest from step 6, and
+   ghcr.io/sbomify/libtea-rs`, `subject-digest:` the digest from step 6, and
    `push-to-registry: true`.
 10. Run the commands from the Goal section on the pushed digest:
-    `gh attestation verify oci://ghcr.io/sbomify/libtea@<digest>` and
+    `gh attestation verify oci://ghcr.io/sbomify/libtea-rs@<digest>` and
     `podman run ... --version`. The job fails if either fails. By then the
     image is pushed, so a failure here means the image must be deleted by
     hand (see Rollback).
@@ -221,7 +221,7 @@ where buildx needed `SOURCE_DATE_EPOCH` and `rewrite-timestamp`.
 with an image:
 
 - the `gh attestation verify oci://...` command from the Goal section;
-- pinning by digest (`ghcr.io/sbomify/libtea@sha256:...`);
+- pinning by digest (`ghcr.io/sbomify/libtea-rs@sha256:...`);
 - rebuilding from the verified archives: run `scripts/make-oci-image.py` from
   the tagged commit with the version, the tagged commit's SHA and the two
   archives, and compare the digest it prints with the pushed one.

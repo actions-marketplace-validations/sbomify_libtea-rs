@@ -95,7 +95,7 @@ versions it needs, so check that those are on crates.io before tagging.
     only; the workflow never does). Publishing starts `image.yml` for a final release
     whose tagged commit contains it (`docs/design/container-image.md`):
     approve its `image` deployment. It checks the musl archives, then pushes
-    and attests `ghcr.io/sbomify/libtea:X.Y.Z`. After the first push, make
+    and attests `ghcr.io/sbomify/libtea-rs:X.Y.Z`. After the first push, make
     the GHCR package public once.
 15. **Post-publish checks:** the commands are in "Post-publish checks" below.
 16. **Homebrew formula** (CLI releases only): regenerate `Formula/libtea.rb`

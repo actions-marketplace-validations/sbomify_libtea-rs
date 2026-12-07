@@ -1495,7 +1495,7 @@ fn the_image_gets_one_version_tag_that_is_never_moved() {
     assert!(!text.to_ascii_lowercase().contains("mehrn0ush"));
     let steps = image_steps();
     let (_, push) = image_step(&steps, "Push the image");
-    assert!(push.run.contains("image=ghcr.io/sbomify/libtea\n"));
+    assert!(push.run.contains("image=ghcr.io/sbomify/libtea-rs\n"));
     assert!(push.run.contains(
         r#"skopeo copy --all --preserve-digests --authfile "$auth" "oci:$RUNNER_TEMP/oci:$VERSION" "docker://$image:$VERSION""#
     ));
@@ -1511,7 +1511,7 @@ fn the_image_gets_one_version_tag_that_is_never_moved() {
     let (_, attest) = image_step(&steps, "Attest the image");
     assert!(attest
         .raw
-        .contains("subject-name: ghcr.io/sbomify/libtea\n"));
+        .contains("subject-name: ghcr.io/sbomify/libtea-rs\n"));
     assert!(attest
         .raw
         .contains("subject-digest: ${{ steps.build.outputs.digest }}\n"));
