@@ -6,7 +6,9 @@
 > 0.1.0 to 0.2.0 with gh 2.103.3, and against the 0.2.1, 0.2.2 and 0.2.3
 > `aarch64-apple-darwin` archives. For 0.2.3 every file was also checked with
 > `--bundle libtea-0.2.3.sigstore.json`, and the same bundle was rejected with
-> `--source-ref refs/tags/v0.2.2`.
+> `--source-ref refs/tags/v0.2.2`. After the repository moved to
+> `sbomify/libtea-rs`, the 0.x commands below (`--owner Mehrn0ush`) were run
+> with gh 2.106.0 against the 0.1.5 and 0.2.3 archives.
 
 `libtea` is distributed as a GitHub release. From 0.2.0 it
 is also on crates.io as `libtea-cli`, which has no checksum file or attestation
@@ -47,10 +49,25 @@ after checking it; only published releases are meant for installation.
 
 ## Verify, then install
 
+The repository moved from `Mehrn0ush/libtea-rs` to `sbomify/libtea-rs` after
+0.2.3, so which repository signed depends on the version:
+
+| Versions | Signed by (`--signer-workflow`) | Attestation lookup |
+| --- | --- | --- |
+| CalVer (`YY.MM.MICRO`, for example `26.12.0`) | `sbomify/libtea-rs/.github/workflows/release.yml` | `--repo sbomify/libtea-rs` |
+| 0.1.0 to 0.2.3 | `Mehrn0ush/libtea-rs/.github/workflows/release.yml` | `--owner Mehrn0ush` |
+
+The 0.x attestations were made before the move: their certificates name
+`Mehrn0ush/libtea-rs`, and GitHub lists them under the `Mehrn0ush` account, so
+a lookup with `--repo` (either name) finds nothing. The release files of every
+version are downloaded from `sbomify/libtea-rs`; the old URLs redirect there.
+
+For a CalVer release:
+
 ```sh
 VERSION=X.Y.Z
 TARGET=x86_64-unknown-linux-gnu
-BASE=https://github.com/Mehrn0ush/libtea-rs/releases/download/v$VERSION
+BASE=https://github.com/sbomify/libtea-rs/releases/download/v$VERSION
 curl -fLO "$BASE/libtea-$VERSION-$TARGET.tar.gz"
 curl -fLO "$BASE/SHA256SUMS"
 
@@ -58,8 +75,8 @@ curl -fLO "$BASE/SHA256SUMS"
 sha256sum --check --ignore-missing SHA256SUMS      # macOS: shasum -a 256 -c
 # 2. The file was produced by this repository's release workflow, for this tag.
 gh attestation verify "libtea-$VERSION-$TARGET.tar.gz" \
-  --repo Mehrn0ush/libtea-rs \
-  --signer-workflow Mehrn0ush/libtea-rs/.github/workflows/release.yml \
+  --repo sbomify/libtea-rs \
+  --signer-workflow sbomify/libtea-rs/.github/workflows/release.yml \
   --source-ref "refs/tags/v$VERSION"
 
 tar -xzf "libtea-$VERSION-$TARGET.tar.gz"
@@ -69,6 +86,60 @@ libtea --version
 
 `libtea --version` prints `libtea X.Y.Z`; it should show the version you downloaded.
 
+For 0.1.0 to 0.2.3, step 2 is:
+
+```sh
+gh attestation verify "libtea-$VERSION-$TARGET.tar.gz" \
+  --owner Mehrn0ush \
+  --signer-workflow Mehrn0ush/libtea-rs/.github/workflows/release.yml \
+  --source-ref "refs/tags/v$VERSION"
+```
+
+`--owner` only says where to look up the attestation and checks the owner in
+the certificate; `--signer-workflow` still pins the repository and the
+workflow that signed, and `--source-ref` the tag.
+
+These flags match names, and a name can be taken again: someone who recreated
+an account or repository under the old name could pass them. The certificate
+also carries the repository's numeric ID, which does not change with a rename
+or a transfer and is never reused. For either identity, check it: rerun step 2
+with `--format json` and print the ID and the commit from the certificate
+(not from the provenance statement, which the workflow writes):
+
+```sh
+gh attestation verify "libtea-$VERSION-$TARGET.tar.gz" \
+  --repo sbomify/libtea-rs \
+  --signer-workflow sbomify/libtea-rs/.github/workflows/release.yml \
+  --source-ref "refs/tags/v$VERSION" \
+  --format json \
+  --jq '.[].verificationResult.signature.certificate | [.sourceRepositoryIdentifier, .sourceRepositoryDigest] | @tsv'
+```
+
+(For 0.x, the flags are the `--owner Mehrn0ush` ones above.) Every line must
+start with `1413287955`, the ID of `sbomify/libtea-rs`, which it kept from
+`Mehrn0ush/libtea-rs`. The second column is the commit the release was built
+from. For 0.x releases it must be the commit of the tag:
+
+| Version | Commit |
+| --- | --- |
+| 0.1.0 | `42d04f8e7c3e4163aa41e07fe249eae651b06d2e` |
+| 0.1.1 | `1a3538f8e0ff8e6c7f74f2edd623b31e98ccc248` |
+| 0.1.2 | `9c77bed5585c300f7e84984cb49fba1937cc9d55` |
+| 0.1.3 | `cef847ae48f8eab385692647e9ae4d622d784ffb` |
+| 0.1.4 | `bcc9c7383b9a339ea9e5c31c689f17aadf315cde` |
+| 0.1.5 | `e5b19d364f3c2a409c8ffc2fb16e696c180ef892` |
+| 0.1.6 | `35eaf5033c3b903947c271fc7c692228f991bc34` |
+| 0.1.7 | `aa185288bc73180f4d02c5ee375148c61f9a89e4` |
+| 0.1.8 | `fce7a0150f9dd4f6eaeba28727651776e132258d` |
+| 0.2.0 | `6f7499db0ff1b540f3cf8aca444d31f96746ecd6` |
+| 0.2.1 | `4748a323db9effcb0529c8931781b6857d75afce` |
+| 0.2.2 | `4d3873fa8aaf21364c037de1659c37abda2aa9c0` |
+| 0.2.3 | `17a972f5f2066539ee67a514e2625d0b8ad9b5d3` |
+
+There are no other 0.x releases; treat any other 0.x version as not genuine.
+The GitHub Action makes both checks for you. This check was run with gh
+2.106.0 against the 0.1.5 and 0.2.3 archives.
+
 The `gh attestation verify` command above was verified with gh 2.103.3 and needs
 a `gh` that has `--source-ref`. With an older `gh`, check the signing workflow
 and tag with `--cert-identity` instead (it cannot be combined with
@@ -76,9 +147,12 @@ and tag with `--cert-identity` instead (it cannot be combined with
 
 ```sh
 gh attestation verify "libtea-$VERSION-$TARGET.tar.gz" \
-  --repo Mehrn0ush/libtea-rs \
-  --cert-identity "https://github.com/Mehrn0ush/libtea-rs/.github/workflows/release.yml@refs/tags/v$VERSION"
+  --repo sbomify/libtea-rs \
+  --cert-identity "https://github.com/sbomify/libtea-rs/.github/workflows/release.yml@refs/tags/v$VERSION"
 ```
+
+For 0.x, use `--owner Mehrn0ush` and
+`https://github.com/Mehrn0ush/libtea-rs/.github/workflows/release.yml@refs/tags/v$VERSION`.
 
 From 0.2.3, the same check works with the attestation
 attached to the release instead of the one GitHub stores (for example where
@@ -88,11 +162,14 @@ Sigstore's trusted root:
 ```sh
 curl -fLO "$BASE/libtea-$VERSION.sigstore.json"
 gh attestation verify "libtea-$VERSION-$TARGET.tar.gz" \
-  --repo Mehrn0ush/libtea-rs \
+  --repo sbomify/libtea-rs \
   --bundle "libtea-$VERSION.sigstore.json" \
-  --signer-workflow Mehrn0ush/libtea-rs/.github/workflows/release.yml \
+  --signer-workflow sbomify/libtea-rs/.github/workflows/release.yml \
   --source-ref "refs/tags/v$VERSION"
 ```
+
+For 0.2.3, replace both `sbomify` names with `Mehrn0ush`: with `--bundle`,
+`--repo Mehrn0ush/libtea-rs` checks the certificate and looks nothing up.
 
 The `.intoto.jsonl` file holds the same signed statement for tools that read
 in-toto envelopes, such as OpenSSF Scorecard; `gh` uses the `.sigstore.json`.
@@ -104,7 +181,8 @@ not quarantined.
 
 On Windows, download the `.zip`, check it with
 `(Get-FileHash .\libtea-X.Y.Z-x86_64-pc-windows-msvc.zip).Hash` against
-`SHA256SUMS`, run the same `gh attestation verify` (including `--source-ref`),
+`SHA256SUMS`, run the same `gh attestation verify` (including `--source-ref`,
+and the identity for the version),
 and unzip.
 
 To read the SBOM: `libtea-X.Y.Z.cdx.json` is plain JSON. It names the
@@ -194,7 +272,8 @@ brew install mehrn0ush/tap/libtea
 libtea --version
 ```
 
-The formula in `Mehrn0ush/homebrew-tap` downloads the release archive for
+The formula in `Mehrn0ush/homebrew-tap` (the tap has not moved with the
+repository) downloads the release archive from `sbomify/libtea-rs` for
 your platform: darwin on macOS, and the statically linked musl build on
 Linux. Homebrew checks the archive against the SHA-256 written in the
 formula. Those values are copied from the release's `SHA256SUMS` after it
@@ -205,7 +284,7 @@ updated by hand after each release, so it can lag behind a new release.
 ## Build from source instead
 
 ```sh
-git clone https://github.com/Mehrn0ush/libtea-rs && cd libtea-rs
+git clone https://github.com/sbomify/libtea-rs && cd libtea-rs
 git checkout vX.Y.Z
 cargo build --release --locked -p libtea-cli     # needs Rust 1.89 or newer
 ```

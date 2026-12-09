@@ -229,7 +229,7 @@ fn the_image_is_the_same_bytes_every_time_and_holds_only_the_binary() {
         ("org.opencontainers.image.revision", REVISION),
         (
             "org.opencontainers.image.source",
-            "https://github.com/Mehrn0ush/libtea-rs",
+            "https://github.com/sbomify/libtea-rs",
         ),
         ("org.opencontainers.image.title", "libtea"),
         ("org.opencontainers.image.version", VERSION),

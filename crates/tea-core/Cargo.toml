@@ -9,7 +9,6 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
-homepage = "https://github.com/Mehrn0ush/libtea-rs"
 documentation = "https://docs.rs/libtea-core"
 publish = true
 

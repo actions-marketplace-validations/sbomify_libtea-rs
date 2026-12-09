@@ -60,7 +60,7 @@ done <"$work/new"
 python3 -I - "$generated" <<'PY' || die "the generated file is not a CycloneDX JSON document"
 import json, sys
 
-REPO = "https://github.com/Mehrn0ush/libtea-rs"
+REPO = "https://github.com/sbomify/libtea-rs"
 SUPPLIER = {"name": "libtea-rs project", "url": [REPO]}
 AUTHORS = [{"name": "libtea-rs maintainers"}]
 REFERENCES = [
@@ -68,7 +68,7 @@ REFERENCES = [
     {"type": "advisories", "url": REPO + "/security/advisories"},
     {
         "type": "exploitability-statement",
-        "url": "https://raw.githubusercontent.com/Mehrn0ush/libtea-rs/main/vex/libtea.vex.cdx.json",
+        "url": "https://raw.githubusercontent.com/sbomify/libtea-rs/master/vex/libtea.vex.cdx.json",
     },
 ]
 

@@ -15,7 +15,7 @@ version = "26.12.0"
 edition = "2021"
 license = "Apache-2.0"
 rust-version = "1.89"
-repository = "https://github.com/Mehrn0ush/libtea-rs"
+repository = "https://github.com/sbomify/libtea-rs"
 
 [workspace.dependencies]
 libtea-core = { version = "26.12.0", path = "crates/tea-core" }

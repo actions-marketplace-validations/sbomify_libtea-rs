@@ -123,14 +123,47 @@ cp "$file" "$out"
         );
     }
 
+    /// A fake `gh` that logs its arguments and exits with `exit`. Asked for
+    /// `--jq CERT_FIELDS_JQ` (the only query the scripts make), it prints
+    /// `gh.out`: what that query prints for the verified results the test
+    /// pretends gh found (see `gh_finds`). Any other `--jq` is an error, so a
+    /// change to the query cannot pass against a stale stub.
     fn install_gh(&self, exit: i32) {
         self.write_exe(
             "stubs/gh",
             &format!(
-                "#!/bin/bash\necho \"$@\" >> \"{}\"\nexit {exit}\n",
-                self.path("gh.log").display()
+                r#"#!/bin/bash
+echo "$@" >> "{log}"
+jq=""; prev=""
+for arg in "$@"; do
+  if [[ "$prev" == "--jq" ]]; then jq="$arg"; fi
+  prev="$arg"
+done
+if [[ -n "$jq" ]]; then
+  [[ "$jq" == '{CERT_FIELDS_JQ}' ]] || {{ echo "stub gh: unexpected --jq $jq" >&2; exit 2; }}
+  cat "{out}" 2>/dev/null
+fi
+exit {exit}
+"#,
+                log = self.path("gh.log").display(),
+                out = self.path("gh.out").display(),
             ),
         );
+    }
+
+    /// Make the stub `gh` report these verified certificates, as
+    /// `(sourceRepositoryIdentifier, sourceRepositoryDigest)` pairs.
+    fn gh_finds(&self, certs: &[(&str, &str)]) {
+        let lines: String = certs
+            .iter()
+            .map(|(id, commit)| format!("[\"{id}\",\"{commit}\"]\n"))
+            .collect();
+        self.gh_prints(&lines);
+    }
+
+    /// Make the stub `gh` print exactly `raw` for the certificate query.
+    fn gh_prints(&self, raw: &str) {
+        fs::write(self.path("gh.out"), raw).unwrap();
     }
 
     /// A fake `libtea` that prints each argument on its own line.
@@ -362,9 +395,7 @@ fn a_matching_release_is_installed_cached_and_fetched_without_credentials() {
     let log = sandbox.log("curl.log");
     for line in log.lines().filter(|l| l.starts_with("URL ")) {
         assert!(
-            line.starts_with(
-                "URL https://github.com/Mehrn0ush/libtea-rs/releases/download/v0.1.0/"
-            ),
+            line.starts_with("URL https://github.com/sbomify/libtea-rs/releases/download/v0.1.0/"),
             "{line}"
         );
     }
@@ -501,9 +532,29 @@ fn hostile_inputs_are_refused_before_any_download() {
     }
 }
 
+/// The query `verify-attestation.sh` passes to `gh attestation verify
+/// --format json --jq`: the repository ID and source commit from the
+/// certificate gh verified, never from the workflow-written statement.
+const CERT_FIELDS_JQ: &str = ".[].verificationResult.signature.certificate | [.sourceRepositoryIdentifier, .sourceRepositoryDigest] | tojson";
+
+/// The immutable ID of sbomify/libtea-rs (formerly Mehrn0ush/libtea-rs).
+const PROJECT_REPO_ID: &str = "1413287955";
+
+/// The commits the v0.1.0 and v0.2.3 tags point at.
+const V0_1_0_COMMIT: &str = "42d04f8e7c3e4163aa41e07fe249eae651b06d2e";
+const V0_2_3_COMMIT: &str = "17a972f5f2066539ee67a514e2625d0b8ad9b5d3";
+
+/// A CalVer release has no pinned commit; any well-formed one is accepted.
+const CALVER_COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+
 fn archive_for_attestation(sandbox: &Sandbox) -> String {
     let archive = sandbox.make_release("0.1.0", "x86_64-unknown-linux-gnu");
     sandbox.path("release").join(archive).display().to_string()
+}
+
+/// The flags a project check adds to the lookup and identity flags.
+fn cert_query() -> String {
+    format!("--format json --jq {CERT_FIELDS_JQ}")
 }
 
 #[test]
@@ -512,6 +563,7 @@ fn the_attestation_is_verified_against_this_repository_and_workflow() {
     let archive = archive_for_attestation(&sandbox);
 
     sandbox.install_gh(0);
+    sandbox.gh_finds(&[(PROJECT_REPO_ID, V0_1_0_COMMIT)]);
     let out = run(
         &sandbox,
         "verify-attestation.sh",
@@ -521,11 +573,16 @@ fn the_attestation_is_verified_against_this_repository_and_workflow() {
     assert!(out.status.success(), "{}", text(&out.stderr));
     let call = sandbox.log("gh.log");
     assert!(call.contains("attestation verify"), "{call}");
-    assert!(call.contains("--repo Mehrn0ush/libtea-rs"), "{call}");
+    // 0.1.0 was released before the move to sbomify: its attestation names
+    // Mehrn0ush/libtea-rs and GitHub lists it under that account.
+    assert!(call.contains("--owner Mehrn0ush "), "{call}");
+    assert!(!call.contains("--repo"), "{call}");
     assert!(
-        call.contains("--signer-workflow Mehrn0ush/libtea-rs/.github/workflows/release.yml"),
+        call.contains("--signer-workflow Mehrn0ush/libtea-rs/.github/workflows/release.yml "),
         "{call}"
     );
+    // The names are not enough: the certificate fields are asked for.
+    assert!(call.contains(&cert_query()), "{call}");
     assert!(sandbox
         .log("github_output")
         .contains("attestation=verified"));
@@ -564,6 +621,7 @@ fn the_attestation_must_be_for_this_release_tag() {
     let sandbox = Sandbox::new("attest-ref");
     let archive = archive_for_attestation(&sandbox);
     sandbox.install_gh(0);
+    sandbox.gh_finds(&[(PROJECT_REPO_ID, V0_1_0_COMMIT)]);
     let out = run(
         &sandbox,
         "verify-attestation.sh",
@@ -577,11 +635,315 @@ fn the_attestation_must_be_for_this_release_tag() {
         "the tag ref is part of the check: {call}"
     );
     // Repository and workflow are still pinned.
-    assert!(call.contains("--repo Mehrn0ush/libtea-rs"), "{call}");
+    assert!(call.contains("--owner Mehrn0ush "), "{call}");
     assert!(
-        call.contains("--signer-workflow Mehrn0ush/libtea-rs/.github/workflows/release.yml"),
+        call.contains("--signer-workflow Mehrn0ush/libtea-rs/.github/workflows/release.yml "),
         "{call}"
     );
+}
+
+/// The signing repository follows from the version, never from a free choice:
+/// 0.x releases were attested as Mehrn0ush/libtea-rs before the project moved,
+/// CalVer releases are attested as sbomify/libtea-rs. Either name of the
+/// project gives the same identity and asks gh for the certificate fields;
+/// any other repository is its own signer, checked by name only.
+#[test]
+fn the_attestation_identity_follows_the_version_for_this_project_only() {
+    let sandbox = Sandbox::new("attest-identity");
+    let old = sandbox.make_release("0.2.3", "x86_64-unknown-linux-gnu");
+    let calver = sandbox.make_release("26.12.0", "x86_64-unknown-linux-gnu");
+    let old = sandbox.path("release").join(old).display().to_string();
+    let calver = sandbox.path("release").join(calver).display().to_string();
+    sandbox.install_gh(0);
+    let query = cert_query();
+    let mehrn0ush = format!("--owner Mehrn0ush --signer-workflow Mehrn0ush/libtea-rs/.github/workflows/release.yml --source-ref refs/tags/v0.2.3 {query}");
+    let sbomify = format!("--repo sbomify/libtea-rs --signer-workflow sbomify/libtea-rs/.github/workflows/release.yml --source-ref refs/tags/v26.12.0 {query}");
+    let cases: [(&str, &str, Option<&str>, String, &str); 8] = [
+        (&old, "0.2.3", None, mehrn0ush.clone(), V0_2_3_COMMIT),
+        (&old, "0.2.3", Some("sbomify/libtea-rs"), mehrn0ush.clone(), V0_2_3_COMMIT),
+        (&old, "0.2.3", Some("Mehrn0ush/libtea-rs"), mehrn0ush.clone(), V0_2_3_COMMIT),
+        (&calver, "26.12.0", None, sbomify.clone(), CALVER_COMMIT),
+        (&calver, "26.12.0", Some("sbomify/libtea-rs"), sbomify.clone(), CALVER_COMMIT),
+        (&calver, "26.12.0", Some("Mehrn0ush/libtea-rs"), sbomify.clone(), CALVER_COMMIT),
+        (
+            &old,
+            "0.2.3",
+            Some("example/libtea-rs"),
+            "--repo example/libtea-rs --signer-workflow example/libtea-rs/.github/workflows/release.yml --source-ref refs/tags/v0.2.3".to_owned(),
+            V0_2_3_COMMIT,
+        ),
+        (
+            &calver,
+            "26.12.0",
+            Some("example/libtea-rs"),
+            "--repo example/libtea-rs --signer-workflow example/libtea-rs/.github/workflows/release.yml --source-ref refs/tags/v26.12.0".to_owned(),
+            CALVER_COMMIT,
+        ),
+    ];
+    for (archive, version, repo, flags, commit) in cases {
+        fs::write(sandbox.path("gh.log"), "").unwrap();
+        sandbox.gh_finds(&[(PROJECT_REPO_ID, commit)]);
+        let mut env = vec![("ARCHIVE_PATH", archive), ("VERSION", version)];
+        if let Some(repo) = repo {
+            env.push(("REPO", repo));
+        }
+        let out = run(&sandbox, "verify-attestation.sh", &env, true);
+        assert!(
+            out.status.success(),
+            "{repo:?} {version}: {}",
+            text(&out.stderr)
+        );
+        let call = sandbox.log("gh.log");
+        assert_eq!(
+            call,
+            format!("attestation verify {archive} {flags}\n"),
+            "{repo:?} {version}"
+        );
+    }
+}
+
+/// Run the check for this project with the stub `gh` printing `raw` for the
+/// certificate query.
+fn verify_project(sandbox: &Sandbox, archive: &str, version: &str, raw: &str) -> Output {
+    sandbox.gh_prints(raw);
+    fs::write(sandbox.path("gh.log"), "").unwrap();
+    fs::write(sandbox.path("github_output"), "").unwrap();
+    run(
+        sandbox,
+        "verify-attestation.sh",
+        &[("ARCHIVE_PATH", archive), ("VERSION", version)],
+        true,
+    )
+}
+
+/// A repository recreated under the old names (Mehrn0ush/libtea-rs) passes
+/// every name-based flag; its repository ID differs. Every verified
+/// certificate must carry the project's ID, for 0.x and CalVer alike.
+#[test]
+fn an_attestation_from_another_repository_id_is_refused() {
+    let sandbox = Sandbox::new("attest-repo-id");
+    let old = sandbox.make_release("0.2.3", "x86_64-unknown-linux-gnu");
+    let calver = sandbox.make_release("26.12.0", "x86_64-unknown-linux-gnu");
+    let old = sandbox.path("release").join(old).display().to_string();
+    let calver = sandbox.path("release").join(calver).display().to_string();
+    sandbox.install_gh(0);
+    let good = |commit: &str| format!("[\"{PROJECT_REPO_ID}\",\"{commit}\"]\n");
+    let impostor = |commit: &str| format!("[\"987654321\",\"{commit}\"]\n");
+    for (archive, version, commit) in [
+        (&old, "0.2.3", V0_2_3_COMMIT),
+        (&calver, "26.12.0", CALVER_COMMIT),
+    ] {
+        let ok = verify_project(&sandbox, archive, version, &good(commit));
+        assert!(ok.status.success(), "{version}: {}", text(&ok.stderr));
+        assert!(sandbox
+            .log("github_output")
+            .contains("attestation=verified"));
+
+        for raw in [
+            impostor(commit),
+            // One good result does not cover a bad one.
+            format!("{}{}", good(commit), impostor(commit)),
+            format!("{}{}", impostor(commit), good(commit)),
+            // A prefix or suffix of the ID is not the ID.
+            format!("[\"{PROJECT_REPO_ID}0\",\"{commit}\"]\n"),
+            format!("[\"141328795\",\"{commit}\"]\n"),
+        ] {
+            let bad = verify_project(&sandbox, archive, version, &raw);
+            assert_eq!(bad.status.code(), Some(1), "{version} {raw:?}");
+            assert!(
+                text(&bad.stderr).contains("repository ID"),
+                "{version} {raw:?}: {}",
+                text(&bad.stderr)
+            );
+            assert!(!sandbox.log("github_output").contains("attestation="));
+        }
+    }
+}
+
+/// gh passed but the certificate fields are missing, empty, of another type,
+/// or no result came back: the check fails closed.
+#[test]
+fn missing_or_malformed_certificate_fields_are_refused() {
+    let sandbox = Sandbox::new("attest-fields");
+    let calver = sandbox.make_release("26.12.0", "x86_64-unknown-linux-gnu");
+    let calver = sandbox.path("release").join(calver).display().to_string();
+    let old = archive_for_attestation(&sandbox);
+    sandbox.install_gh(0);
+    let id = PROJECT_REPO_ID;
+    for (archive, version, commit) in [
+        (&old, "0.1.0", V0_1_0_COMMIT),
+        (&calver, "26.12.0", CALVER_COMMIT),
+    ] {
+        for raw in [
+            String::new(),
+            "\n".to_owned(),
+            "[null,null]\n".to_owned(),
+            format!("[null,\"{commit}\"]\n"),
+            format!("[\"\",\"{commit}\"]\n"),
+            format!("[{id},\"{commit}\"]\n"),
+            format!("[\"{id}\",null]\n"),
+            format!("[\"{id}\",\"\"]\n"),
+            format!("[\"{id}\",\"{}\"]\n", commit.to_uppercase()),
+            format!("[\"{id}\",\"{commit}\",\"extra\"]\n"),
+            format!("[\"{id}\"]\n"),
+            format!("{id} {commit}\n"),
+            format!("[\"{id}\\n\",\"{commit}\"]\n"),
+            format!("[\"{id}\",\"{commit}\"]\n[null,null]\n"),
+        ] {
+            let out = verify_project(&sandbox, archive, version, &raw);
+            assert_eq!(out.status.code(), Some(1), "{version} {raw:?}");
+            assert!(!sandbox.log("github_output").contains("attestation="));
+        }
+    }
+}
+
+/// Only the thirteen 0.x releases have a legacy identity, each pinned to the
+/// commit its tag points at; any other 0.x version, and any project version
+/// that is not CalVer, is refused before gh runs.
+#[test]
+fn the_legacy_identity_is_limited_to_the_known_releases_and_their_commits() {
+    let sandbox = Sandbox::new("attest-legacy");
+    sandbox.install_gh(0);
+    for version in [
+        "0.2.4",
+        "0.0.9",
+        "0.3.0",
+        "0.1.9",
+        "0.1.0-dryrun.1",
+        "1.2.3",
+        "26.07.0",
+        "2026.12.0",
+    ] {
+        let name = sandbox.make_release(version, "x86_64-unknown-linux-gnu");
+        let archive = sandbox.path("release").join(name).display().to_string();
+        for repo in ["sbomify/libtea-rs", "Mehrn0ush/libtea-rs"] {
+            fs::write(sandbox.path("gh.log"), "").unwrap();
+            sandbox.gh_finds(&[(PROJECT_REPO_ID, V0_2_3_COMMIT)]);
+            let out = run(
+                &sandbox,
+                "verify-attestation.sh",
+                &[
+                    ("ARCHIVE_PATH", &archive),
+                    ("VERSION", version),
+                    ("REPO", repo),
+                ],
+                true,
+            );
+            assert_eq!(out.status.code(), Some(1), "{repo} {version}");
+            assert!(
+                text(&out.stderr).contains("no signer is known"),
+                "{repo} {version}: {}",
+                text(&out.stderr)
+            );
+            assert!(sandbox.log("gh.log").is_empty(), "{repo} {version}");
+        }
+        // Without gh, auto mode does not turn an unknown identity into a warning.
+        let out = run(
+            &sandbox,
+            "verify-attestation.sh",
+            &[("ARCHIVE_PATH", &archive), ("VERSION", version)],
+            false,
+        );
+        assert_eq!(out.status.code(), Some(1), "no gh, {version}");
+    }
+
+    // A table version with another commit: the tag was moved or the
+    // attestation is for something else.
+    let archive = archive_for_attestation(&sandbox);
+    let ok = verify_project(
+        &sandbox,
+        &archive,
+        "0.1.0",
+        &format!("[\"{PROJECT_REPO_ID}\",\"{V0_1_0_COMMIT}\"]\n"),
+    );
+    assert!(ok.status.success(), "{}", text(&ok.stderr));
+    for commit in [V0_2_3_COMMIT, CALVER_COMMIT] {
+        let bad = verify_project(
+            &sandbox,
+            &archive,
+            "0.1.0",
+            &format!("[\"{PROJECT_REPO_ID}\",\"{commit}\"]\n"),
+        );
+        assert_eq!(bad.status.code(), Some(1), "{commit}");
+        assert!(
+            text(&bad.stderr).contains("not 42d04f8e"),
+            "{}",
+            text(&bad.stderr)
+        );
+    }
+}
+
+/// A fork's repository ID is unknown here: it is checked against its own name
+/// and workflow, without asking gh for certificate fields.
+#[test]
+fn a_fork_is_checked_against_itself_without_a_repository_id() {
+    let sandbox = Sandbox::new("attest-fork");
+    sandbox.install_gh(0);
+    // Any version shape, and no certificate output at all.
+    for version in ["0.1.0", "0.2.4", "1.2.3", "26.12.0"] {
+        let name = sandbox.make_release(version, "x86_64-unknown-linux-gnu");
+        let archive = sandbox.path("release").join(name).display().to_string();
+        fs::write(sandbox.path("gh.log"), "").unwrap();
+        sandbox.gh_prints("");
+        let out = run(
+            &sandbox,
+            "verify-attestation.sh",
+            &[
+                ("ARCHIVE_PATH", &archive),
+                ("VERSION", version),
+                ("REPO", "example/libtea-fork"),
+            ],
+            true,
+        );
+        assert!(out.status.success(), "{version}: {}", text(&out.stderr));
+        assert_eq!(
+            sandbox.log("gh.log"),
+            format!("attestation verify {archive} --repo example/libtea-fork --signer-workflow example/libtea-fork/.github/workflows/release.yml --source-ref refs/tags/v{version}\n")
+        );
+    }
+}
+
+/// The query reads the certificate gh verified, not the provenance
+/// statement, whose fields the signing workflow controls. Checked with `jq`
+/// (gh embeds a jq implementation) on the shape `gh attestation verify
+/// --format json` prints, when `jq` is installed.
+#[test]
+fn the_certificate_query_ignores_the_workflow_written_statement() {
+    let Some(jq) = have("jq") else { return };
+    // The statement claims another repository; only the certificate counts.
+    let result = |cert: &str| {
+        r#"{"attestation":{},"verificationResult":{"statement":{"predicate":{"buildDefinition":{"internalParameters":{"github":{"repository_id":"1"}}}}},"signature":{"certificate":CERT}}}"#
+            .replace("CERT", cert)
+    };
+    let input = format!(
+        "[{},{},{}]",
+        result(&format!(
+            r#"{{"sourceRepositoryIdentifier":"{PROJECT_REPO_ID}","sourceRepositoryDigest":"{V0_2_3_COMMIT}","sourceRepositoryOwnerIdentifier":"15060709"}}"#
+        )),
+        result("{}"),
+        result(r#"{"sourceRepositoryIdentifier":1413287955}"#)
+    );
+    let file = std::env::temp_dir().join(format!("libtea-act-jq-{}.json", std::process::id()));
+    fs::write(&file, input).unwrap();
+    let out = Command::new(jq)
+        .arg("-r")
+        .arg(CERT_FIELDS_JQ)
+        .arg(&file)
+        .output()
+        .unwrap();
+    let _ = fs::remove_file(&file);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    assert_eq!(
+        text(&out.stdout),
+        format!("[\"{PROJECT_REPO_ID}\",\"{V0_2_3_COMMIT}\"]\n[null,null]\n[1413287955,null]\n")
+    );
+    // The script asks gh for exactly this query.
+    let script = fs::read_to_string(script("verify-attestation.sh")).unwrap();
+    assert!(
+        script.contains(&format!("fields='{CERT_FIELDS_JQ}'\n")),
+        "verify-attestation.sh does not use CERT_FIELDS_JQ"
+    );
+    assert!(script.contains("project_repo_id=1413287955\n"));
 }
 
 #[test]
@@ -628,25 +990,27 @@ fn a_version_that_does_not_match_the_archive_is_refused_before_gh_runs() {
 #[test]
 fn a_dry_run_archive_is_not_accepted_as_the_release_it_prefixes() {
     let sandbox = Sandbox::new("attest-dry");
-    let name = sandbox.make_release("0.1.0-dryrun.1", "x86_64-unknown-linux-gnu");
+    // Dry runs are CalVer tags with a suffix (scripts/check-release-tag.sh).
+    let name = sandbox.make_release("26.12.0-dryrun.1", "x86_64-unknown-linux-gnu");
     let archive = sandbox.path("release").join(name).display().to_string();
     sandbox.install_gh(0);
+    sandbox.gh_finds(&[(PROJECT_REPO_ID, CALVER_COMMIT)]);
     // As itself: accepted, and the ref is the dry-run tag.
     let ok = run(
         &sandbox,
         "verify-attestation.sh",
-        &[("ARCHIVE_PATH", &archive), ("VERSION", "0.1.0-dryrun.1")],
+        &[("ARCHIVE_PATH", &archive), ("VERSION", "26.12.0-dryrun.1")],
         true,
     );
     assert!(ok.status.success(), "{}", text(&ok.stderr));
     assert!(sandbox
         .log("gh.log")
-        .contains("--source-ref refs/tags/v0.1.0-dryrun.1"));
-    // As the real 0.1.0: refused.
+        .contains("--source-ref refs/tags/v26.12.0-dryrun.1"));
+    // As the real 26.12.0: refused.
     let bad = run(
         &sandbox,
         "verify-attestation.sh",
-        &[("ARCHIVE_PATH", &archive), ("VERSION", "0.1.0")],
+        &[("ARCHIVE_PATH", &archive), ("VERSION", "26.12.0")],
         true,
     );
     assert_eq!(bad.status.code(), Some(1), "{}", text(&bad.stderr));

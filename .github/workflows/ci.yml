@@ -321,7 +321,7 @@ jobs:
           set -euo pipefail
           for crate in libtea-core libtea-client; do
             status="$(curl -sS -o /dev/null -w '%{http_code}' \
-              -A 'libtea-rs-ci (https://github.com/Mehrn0ush/libtea-rs)' \
+              -A 'libtea-rs-ci (https://github.com/sbomify/libtea-rs)' \
               "https://crates.io/api/v1/crates/${crate}")"
             case "$status" in
               200)

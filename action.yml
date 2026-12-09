@@ -74,9 +74,9 @@ inputs:
     required: false
     default: gnu
   repository:
-    description: Repository whose releases are used.
+    description: "Repository whose releases are used. For this project (sbomify/libtea-rs, formerly Mehrn0ush/libtea-rs) the attestation must name Mehrn0ush/libtea-rs for the 0.x releases 0.1.0 to 0.2.3 and sbomify/libtea-rs for CalVer versions, and its certificate must carry repository ID 1413287955 (and, for 0.x, the commit of the tag); other versions are refused. A fork is checked against itself by name only."
     required: false
-    default: Mehrn0ush/libtea-rs
+    default: sbomify/libtea-rs
   attestation:
     description: "auto (verify when gh is installed), required (fail without gh) or skip."
     required: false

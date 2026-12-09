@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
   - name: Report a vulnerability privately
-    url: https://github.com/Mehrn0ush/libtea-rs/security/advisories/new
+    url: https://github.com/sbomify/libtea-rs/security/advisories/new
     about: Do not open a public issue for a security problem.

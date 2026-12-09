@@ -13,7 +13,7 @@ for the runner, checks it, caches it, and runs one command. Use it to keep a
 lock file honest in CI:
 
 ```yaml
-- uses: Mehrn0ush/libtea-rs@<commit-sha-of-a-release-tag>
+- uses: sbomify/libtea-rs@<commit-sha-of-a-release-tag>
   with:
     version: "0.2.3"
     command: sync
@@ -37,7 +37,7 @@ lock file honest in CI:
 | `extra-args` | More `libtea` arguments, **one per line**, passed as-is with no shell (so `--artifact`, UUID, `--output`, `--allow-origin`, `--json`, ...). |
 | `working-directory` | Directory to run in. |
 | `libc` | Linux only: `gnu` (default) or `musl`. The action does not detect the distribution: on a runner or container with glibc older than 2.34 (for example Ubuntu 20.04) or without glibc (Alpine) set `musl`. See `docs/installing.md`. |
-| `repository` | Whose releases to use; default `Mehrn0ush/libtea-rs`. |
+| `repository` | Whose releases to use; default `sbomify/libtea-rs` (formerly `Mehrn0ush/libtea-rs`; either name selects the same identities, see Attestation below). |
 | `attestation` | `auto` (default: verify when `gh` is installed), `required` (fail without `gh`), `skip`. |
 | `cache` | `"true"` (default) caches the archive between runs. |
 
@@ -90,8 +90,29 @@ if it finds a non-empty one.
    on a runner without `gh`) the SHA-256 is all there is.
 2. **Attestation.** With `gh` present (hosted runners have it), the archive's
    build-provenance attestation is verified against this repository and its
-   `release.yml` workflow. A failure fails the step. Without `gh`, `auto`
-   warns and continues on the SHA-256 check alone; `required` fails.
+   `release.yml` workflow, for the tag of `version`. A failure fails the step.
+   Without `gh`, `auto` warns and continues on the SHA-256 check alone;
+   `required` fails. The repository moved from `Mehrn0ush/libtea-rs` to
+   `sbomify/libtea-rs` after 0.2.3, so the signer follows from `version`: a
+   0.x release must be signed by `Mehrn0ush/libtea-rs` (its attestation is
+   looked up under the `Mehrn0ush` account), a CalVer release by
+   `sbomify/libtea-rs`. Names can be taken again by whoever recreates an
+   account or repository, so the step also reads the certificate of every
+   verified attestation (`gh attestation verify ... --format json --jq
+   '.[].verificationResult.signature.certificate | ...'`) and requires the
+   repository ID `1413287955`, which `sbomify/libtea-rs` kept from
+   `Mehrn0ush/libtea-rs`; no result, a missing field or another ID fails the
+   step. The 0.x identity applies only to the releases 0.1.0 to 0.2.3, each
+   pinned to the commit its tag points at (`sourceRepositoryDigest`, table in
+   `docs/installing.md`); any other 0.x version, or a version that is neither
+   one of them nor CalVer, fails before `gh` runs. No other identity is
+   accepted for this project. A `repository` that names a fork is checked
+   against that fork's name and workflow only, as its repository ID is not
+   known to the Action. To check by hand, see "Verify, then install" in
+   `docs/installing.md`. Action tags up
+   to `v0.2.3` look the 0.x attestations up by repository, which GitHub no
+   longer answers after the move; with `attestation: auto` or `required` they
+   fail, so use an Action release from after the move.
 
 `docs/installing.md` says what these checks do and do not prove: integrity of
 the download and that GitHub Actions built it from this repository, not that the
@@ -116,7 +137,7 @@ jobs:
       - uses: actions/checkout@<commit-sha>
         with:
           persist-credentials: false
-      - uses: Mehrn0ush/libtea-rs@<commit-sha>
+      - uses: sbomify/libtea-rs@<commit-sha>
         with:
           api-key-id: ${{ secrets.TEA_API_KEY_ID }}
           api-key-secret: ${{ secrets.TEA_API_KEY_SECRET }}
@@ -144,7 +165,7 @@ jobs:
       - uses: actions/checkout@<commit-sha>
         with:
           persist-credentials: false
-      - uses: Mehrn0ush/libtea-rs@<commit-sha>
+      - uses: sbomify/libtea-rs@<commit-sha>
         with:
           api-key-id: ${{ secrets.TEA_API_KEY_ID }}
           api-key-secret: ${{ secrets.TEA_API_KEY_SECRET }}
@@ -173,7 +194,7 @@ jobs:
       - uses: actions/checkout@<commit-sha>
         with:
           persist-credentials: false
-      - uses: Mehrn0ush/libtea-rs@<commit-sha>
+      - uses: sbomify/libtea-rs@<commit-sha>
         with:
           api-key-id: ${{ secrets.TEA_API_KEY_ID }}
           api-key-secret: ${{ secrets.TEA_API_KEY_SECRET }}
@@ -198,7 +219,7 @@ jobs:
   fetch:
     runs-on: ubuntu-latest
     steps:
-      - uses: Mehrn0ush/libtea-rs@<commit-sha>
+      - uses: sbomify/libtea-rs@<commit-sha>
         with:
           api-key-id: ${{ secrets.TEA_API_KEY_ID }}
           api-key-secret: ${{ secrets.TEA_API_KEY_SECRET }}

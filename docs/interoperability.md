@@ -219,9 +219,9 @@ cannot be passed as an input (`gh workflow run -f tei=...` fails with HTTP 422,
 "Unexpected inputs"). Example, with `TEA_BASE_URL` set in `tea-interop`:
 
 ```sh
-gh workflow run interop-manual.yml --repo Mehrn0ush/libtea-rs --ref main \
+gh workflow run interop-manual.yml --repo sbomify/libtea-rs --ref master \
   -f product_release=71286087-babf-5795-a6ce-4c350bc944b4
-gh run list --repo Mehrn0ush/libtea-rs --workflow interop-manual.yml --limit 1
+gh run list --repo sbomify/libtea-rs --workflow interop-manual.yml --limit 1
 ```
 
 Take the run id from that list, approve the `tea-interop` deployment in the

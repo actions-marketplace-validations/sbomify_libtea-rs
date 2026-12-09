@@ -95,7 +95,7 @@ versions it needs, so check that those are on crates.io before tagging.
     only; the workflow never does). Publishing starts `image.yml` for a final release
     whose tagged commit contains it (`docs/design/container-image.md`):
     approve its `image` deployment. It checks the musl archives, then pushes
-    and attests `ghcr.io/mehrn0ush/libtea:X.Y.Z`. After the first push, make
+    and attests `ghcr.io/sbomify/libtea-rs:X.Y.Z`. After the first push, make
     the GHCR package public once.
 15. **Post-publish checks:** the commands are in "Post-publish checks" below.
 16. **Homebrew formula** (CLI releases only): regenerate `Formula/libtea.rb`
@@ -155,7 +155,7 @@ kept.
   `cargo info`, and look at `https://docs.rs/crate/<crate>/<version>/builds`
   only if the page is still missing hours later.
 - **`scripts/check-repo-settings.sh` takes the repository**:
-  `./scripts/check-repo-settings.sh Mehrn0ush/libtea-rs` (in a workflow it
+  `./scripts/check-repo-settings.sh sbomify/libtea-rs` (in a workflow it
   defaults to `$GITHUB_REPOSITORY`).
 - **Shell blocks meant for pasting have no inline `# comments`.** An
   interactive zsh does not treat `#` as a comment unless `interactive_comments`
@@ -185,7 +185,7 @@ CLI:
 cargo info libtea-cli@0.2.0
 cargo install libtea-cli --version 0.2.0 --locked
 libtea --version
-gh release view v0.2.0 --repo Mehrn0ush/libtea-rs --json isDraft,assets
+gh release view v0.2.0 --repo sbomify/libtea-rs --json isDraft,assets
 ```
 
 Verify one archive as `docs/installing.md` describes. For a library release,
@@ -264,7 +264,7 @@ match them, and `scripts/check-repo-settings.sh` checks the result; on a new
 repository, read the result back:
 
 ```sh
-REPO=Mehrn0ush/libtea-rs
+REPO=sbomify/libtea-rs
 
 # master: pull request required (0 approvals), CI checks required, no force push
 # or deletion, nobody bypasses. Merge commits stay allowed (no linear history).
@@ -407,7 +407,7 @@ The CLI ships three ways:
   build-provenance attestation;
 - from 0.2.0, `cargo install libtea-cli --locked` from crates.io (published by
   hand in steps 12 and 13; no checksum file or attestation);
-- `cargo install --git https://github.com/Mehrn0ush/libtea-rs --tag vX.Y.Z --locked libtea-cli`,
+- `cargo install --git https://github.com/sbomify/libtea-rs --tag vX.Y.Z --locked libtea-cli`,
   which builds the tagged source (no checksum or attestation either);
 - from 0.2.2, `brew install mehrn0ush/tap/libtea` from the
   `Mehrn0ush/homebrew-tap` repository. It installs the release archives, and
@@ -416,11 +416,14 @@ The CLI ships three ways:
 ### Homebrew tap
 
 `Formula/libtea.rb` in `Mehrn0ush/homebrew-tap` is generated, never edited
-by hand. After step 14, in a new empty directory:
+by hand. The tap did not move with the repository to sbomify: there is no
+`sbomify/homebrew-tap` yet, and creating one (and pointing users at it) is a
+maintainer decision. The formula's archive URLs are `sbomify/libtea-rs`
+either way. After step 14, in a new empty directory:
 
 ```sh
-gh release download vX.Y.Z --repo Mehrn0ush/libtea-rs --pattern SHA256SUMS
-gh attestation verify SHA256SUMS --repo Mehrn0ush/libtea-rs --signer-workflow Mehrn0ush/libtea-rs/.github/workflows/release.yml --source-ref refs/tags/vX.Y.Z
+gh release download vX.Y.Z --repo sbomify/libtea-rs --pattern SHA256SUMS
+gh attestation verify SHA256SUMS --repo sbomify/libtea-rs --signer-workflow sbomify/libtea-rs/.github/workflows/release.yml --source-ref refs/tags/vX.Y.Z
 python3 -I /path/to/libtea-rs/scripts/make-homebrew-formula.py --version X.Y.Z --sums SHA256SUMS >libtea.rb
 ```
 

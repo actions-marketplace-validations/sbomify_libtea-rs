@@ -67,8 +67,8 @@ build-provenance attestation (`docs/installing.md`).
 
 | Channel | Provenance |
 | --- | --- |
-| GitHub Releases archives | SHA-256 and attestation (`gh attestation verify`); from 0.2.3 the attestation is also attached as `libtea-X.Y.Z.sigstore.json` (`--bundle`) |
-| GitHub Action `Mehrn0ush/libtea-rs` (Marketplace: `libtea-rs`) | Downloads the archive, checks SHA-256, verifies the attestation when `gh` is present. Use 0.1.2 or later |
+| GitHub Releases archives | SHA-256 and attestation (`gh attestation verify`; 0.x releases are signed as `Mehrn0ush/libtea-rs`, CalVer releases as `sbomify/libtea-rs`, `docs/installing.md`); from 0.2.3 the attestation is also attached as `libtea-X.Y.Z.sigstore.json` (`--bundle`) |
+| GitHub Action `sbomify/libtea-rs` (Marketplace: `libtea-rs`) | Downloads the archive, checks SHA-256, verifies the attestation when `gh` is present. Use 0.1.2 or later; for attestation checks with `gh`, an Action release from after the move to sbomify (`docs/github-action.md`) |
 | crates.io (`libtea-core`, `libtea-client`) | crates.io checksums; no attestation |
 | crates.io (`libtea-cli`, from 0.2.0) | `cargo install libtea-cli --locked` builds from source; crates.io checksums; no attestation |
 | `cargo binstall libtea-cli` (from 0.2.3) | Downloads the release archive; no SHA-256 or attestation check. Quick-install (third-party builds) is turned off |
