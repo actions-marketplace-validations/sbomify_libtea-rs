@@ -76,7 +76,7 @@ pub use signature::{
     detect_signature_format, FormatOnlyVerifier, SignatureFormat, SignatureVerification,
     SignatureVerifier, SignatureVerifyOutcome, SignedContent, VerifyRequest,
 };
-pub use transport::{ApiKey, Client, ClientBuilder, Limits};
+pub use transport::{ApiKey, BearerToken, Client, ClientBuilder, Limits};
 
 use libtea_core::{tea_error_code, DiscoveryInfo, ProductReleaseId, Tei, WellKnownDocument};
 use url::Url;

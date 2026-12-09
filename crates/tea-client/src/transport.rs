@@ -212,6 +212,34 @@ impl std::fmt::Debug for ApiKey {
     }
 }
 
+/// An access token issued out of band, presented as `Authorization: Bearer`.
+///
+/// Set it with [`ClientBuilder::bearer_token`] when the caller already holds a
+/// token and there is no API key to exchange at `POST /token`. The value is
+/// redacted in `Debug`.
+pub struct BearerToken {
+    value: String,
+}
+
+impl BearerToken {
+    /// Wrap an access token. [`ClientBuilder::build`] rejects an empty value
+    /// or one that is not a valid HTTP header value.
+    #[must_use]
+    pub fn new(value: impl Into<String>) -> Self {
+        Self {
+            value: value.into(),
+        }
+    }
+}
+
+impl std::fmt::Debug for BearerToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BearerToken")
+            .field("value", &"<redacted>")
+            .finish()
+    }
+}
+
 #[derive(Clone)]
 struct StoredToken {
     value: String,
@@ -333,7 +361,9 @@ pub(crate) struct ClientInner {
     pub(crate) policy: DestinationPolicy,
     pub(crate) supported: SupportedApi,
     credentials: Option<ApiKey>,
-    /// Origins this client may send the API key to.
+    /// Out-of-band access token; never set together with `credentials`.
+    static_bearer: Option<BearerToken>,
+    /// Origins this client may send the API key or the static bearer token to.
     credential_origins: Mutex<BTreeSet<String>>,
     pub(crate) allow_discovered_credentials: bool,
     pub(crate) checksum_policy: ChecksumPolicy,
@@ -369,6 +399,7 @@ pub struct ClientBuilder {
     policy: DestinationPolicy,
     supported: SupportedApi,
     credentials: Option<ApiKey>,
+    static_bearer: Option<BearerToken>,
     allow_discovered_credentials: bool,
     well_known_override: Option<Url>,
     roots_pem: Vec<u8>,
@@ -386,6 +417,7 @@ impl Default for ClientBuilder {
             policy: DestinationPolicy::public_https(),
             supported: SupportedApi::tea_1_0_0(),
             credentials: None,
+            static_bearer: None,
             allow_discovered_credentials: false,
             well_known_override: None,
             roots_pem: Vec::new(),
@@ -474,8 +506,28 @@ impl ClientBuilder {
         self
     }
 
-    /// Allow the API key to be presented to token endpoints chosen by discovery,
-    /// including servers in a resolved release opened with [`Client::open`].
+    /// Access token issued out of band, sent as `Authorization: Bearer` without
+    /// any `POST /token` exchange.
+    ///
+    /// The token goes where an exchanged token would: only to requests under
+    /// the versioned API prefix of an origin the caller selected
+    /// ([`Client::service`]), or of a discovered origin when
+    /// [`Self::allow_discovered_credentials`] is set. It is never sent to
+    /// artifact or signature URLs, or to a redirect that leaves the prefix.
+    /// There is nothing to refresh: a `401` with a `Bearer` challenge fails
+    /// with [`ClientError::AuthenticationRequired`].
+    ///
+    /// Mutually exclusive with [`Self::api_key`]: [`Self::build`] fails when
+    /// both are set.
+    #[must_use]
+    pub fn bearer_token(mut self, token: BearerToken) -> Self {
+        self.static_bearer = Some(token);
+        self
+    }
+
+    /// Allow the API key, or the [`Self::bearer_token`], to be presented to
+    /// API origins chosen by discovery, including servers in a resolved release
+    /// opened with [`Client::open`].
     ///
     /// Leave this unset when the well-known document is not a trusted source of
     /// credential destinations.
@@ -557,8 +609,26 @@ impl ClientBuilder {
     ///
     /// # Errors
     ///
-    /// Returns an error when TLS or the HTTP client cannot be constructed.
+    /// Returns an error when TLS or the HTTP client cannot be constructed, when
+    /// both [`Self::api_key`] and [`Self::bearer_token`] are set, or when the
+    /// bearer token is empty or not a valid header value.
     pub fn build(self) -> Result<Client, ClientError> {
+        if let Some(token) = &self.static_bearer {
+            if self.credentials.is_some() {
+                return Err(ClientError::Model(libtea_core::ModelError::Invalid(
+                    "api_key and bearer_token are mutually exclusive".into(),
+                )));
+            }
+            let valid = !token.value.trim().is_empty()
+                && reqwest::header::HeaderValue::from_str(&format!("Bearer {}", token.value))
+                    .is_ok();
+            if !valid {
+                // The value itself stays out of the message.
+                return Err(ClientError::Model(libtea_core::ModelError::Invalid(
+                    "bearer_token must be a non-empty header value".into(),
+                )));
+            }
+        }
         if self.limits.idle_timeout.is_zero() || self.limits.download_timeout.is_zero() {
             return Err(ClientError::Model(libtea_core::ModelError::Invalid(
                 "idle_timeout and download_timeout must not be zero".into(),
@@ -615,6 +685,7 @@ impl ClientBuilder {
                     self.supported
                 },
                 credentials: self.credentials,
+                static_bearer: self.static_bearer,
                 credential_origins: Mutex::new(BTreeSet::new()),
                 allow_discovered_credentials: self.allow_discovered_credentials,
                 tokens: Mutex::new(std::collections::HashMap::new()),
@@ -645,7 +716,8 @@ impl Client {
 
     /// Bind a caller-supplied API base.
     ///
-    /// The base origin becomes an allowed destination for this client's API key.
+    /// The base origin becomes an allowed destination for this client's API key
+    /// or bearer token.
     ///
     /// # Errors
     ///
@@ -974,8 +1046,22 @@ impl ClientInner {
             "GET",
             normalized.as_str(),
             &origin,
-            self.credentials.as_ref().map(|key| key.id.as_str()),
+            self.cache_scope().as_deref(),
         ))
+    }
+
+    /// Identity that partitions the cache: the API key id, or for a static
+    /// bearer token the token itself (hashed by `cache_key`, never stored).
+    /// Both kinds are tagged with a NUL-terminated kind name, and neither tag
+    /// is a prefix of the other, so no API key id can produce the scope of a
+    /// bearer token or the other way round, whatever text it contains.
+    fn cache_scope(&self) -> Option<String> {
+        if let Some(key) = &self.credentials {
+            return Some(format!("api-key\0{}", key.id));
+        }
+        self.static_bearer
+            .as_ref()
+            .map(|token| format!("bearer-token\0{}", token.value))
     }
 
     /// A `304` confirmed the stored entry: take the new validators and
@@ -1349,6 +1435,11 @@ impl ClientInner {
         let prefix = api_prefix?;
         if !url_under_prefix(url, prefix) {
             return None;
+        }
+        if let Some(token) = &self.static_bearer {
+            // The exchanged token is only ever cached for an authorized
+            // origin; the static token needs the same check made here.
+            return origin_allowed(self, prefix).then(|| token.value.clone());
         }
         let origin = origin_key(url).ok()?;
         let tokens = self.tokens.lock().unwrap_or_else(|err| err.into_inner());

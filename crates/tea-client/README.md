@@ -93,6 +93,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Environment proxies (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`) are honored by default. Through a proxy the DNS-based destination checks are **not** enforced, because the proxy resolves the hostname; `ClientBuilder::ignore_env_proxies(true)` connects directly and keeps them.
 
+**Authentication.** `ClientBuilder::api_key(ApiKey::new(id, secret))` exchanges an API key at `POST /token` when a resource answers `401` with a `Bearer` challenge. A caller that already holds an access token issued out of band sets `ClientBuilder::bearer_token(BearerToken::new(token))` instead; it is sent as `Authorization: Bearer` from the first request and never exchanged or refreshed, so a `401` with a `Bearer` challenge fails with `ClientError::AuthenticationRequired`. Setting both is a build error. Either credential goes only to requests under the versioned API prefix of an origin passed to `Client::service` (or of a discovered origin with `allow_discovered_credentials(true)`), never to artifact or signature URLs or to a redirect off that prefix. `Debug` redacts the secret and the token. See `docs/auth.md`.
+
+```rust,no_run
+use libtea_client::{BearerToken, Client};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let token = std::env::var("TEA_ACCESS_TOKEN")?;
+    let client = Client::builder()
+        .bearer_token(BearerToken::new(token))
+        .build()?;
+    let _service = client.service("https://api.example.com", "1.0.0")?;
+    Ok(())
+}
+```
+
 A match on SHA-1 checksums only is `IntegrityOutcome::Weak`, not `Verified`, and the download fails unless `ClientBuilder::allow_weak_checksums(true)` is set.
 
 `libtea_client::url` re-exports the `url` crate used in `ClientBuilder::well_known_fetch_url`; a major-version bump of `url` is a breaking change of this crate (see the semver note in `libtea-core`).
