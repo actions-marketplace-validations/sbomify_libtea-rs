@@ -1,0 +1,1 @@
+{"uuid":"2ff3ae7c-8eab-4e0b-9b8b-1a0c4c4c1c2d","version":1,"type":"BOM","createdDate":"2026-01-02T03:04:05Z","formats":[{"mediaType":"application/json","url":"https://cdn.example.com/sbom.json","checksums":[{"algType":"sha_256","algValue":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}]}

@@ -183,6 +183,7 @@ Some servers advertise API versions that are not SemVer, such as `1` or `1.0`. B
 - Unknown TEA error codes on `/discovery` do not fail over. `401` and `403` do not fail over.
 - HTTP and non-public addresses are refused unless that origin is explicitly allowed.
 - Checksums are calculated after `gzip` or zlib-wrapped HTTP `deflate` is removed.
+- A checksum `algType` that is the underscore spelling of a TEA 1.0.0 algorithm (`SHA_1`, `SHA_256`, `SHA_384`, `SHA_512`, `SHA3_256`, `SHA3_384`, `SHA3_512`, `BLAKE2b_256`, `BLAKE2b_384`, `BLAKE2b_512`) is read as that algorithm and verified, as py-libtea does. Case must match (`sha_256` stays unknown and is `Unsupported`), and `SHA_1` is weak like `SHA-1`. Output, CLI JSON and lock files use the TEA name (`SHA-256`). TEI `hash` identifiers and lock files are not read leniently.
 - Token refresh uses one async lock per API origin. Waiters may reuse a suitable cached bearer or share the failure of the exchange they queued behind; other origins are not blocked. See `docs/auth.md` for when more exchanges happen.
 
 ## Manual interop workflow (`.github/workflows/interop-manual.yml`)

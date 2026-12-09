@@ -31,6 +31,8 @@ struct Entry {
     /// What the metadata declares; `None` means the digest of `body`.
     declared_for: Option<&'static [u8]>,
     declare_checksum: bool,
+    /// The `algType` the metadata declares for the SHA-256 digest.
+    alg_type: &'static str,
 }
 
 impl Entry {
@@ -42,6 +44,7 @@ impl Entry {
             body,
             declared_for: None,
             declare_checksum: true,
+            alg_type: "SHA-256",
         }
     }
 }
@@ -73,7 +76,7 @@ async fn mount(server: &MockServer, collection_version: u64, entries: &[Entry]) 
             let mut format = serde_json::json!({"mediaType": entry.media});
             if entry.declare_checksum {
                 format["checksums"] =
-                    serde_json::json!([{"algType": "SHA-256", "algValue": declared}]);
+                    serde_json::json!([{"algType": entry.alg_type, "algValue": declared}]);
             }
             serde_json::json!({
                 "uuid": entry.uuid,
@@ -219,6 +222,22 @@ async fn sync_writes_a_sorted_lock_with_the_documented_fields() {
         sha256_hex(b"{\"first\":1}")
     );
     assert_eq!(dir.names(), ["tea.lock"], "no temporary file may remain");
+}
+
+#[tokio::test]
+async fn an_underscore_algorithm_is_verified_and_locked_under_its_spec_name() {
+    let server = MockServer::start().await;
+    let mut entry = Entry::new(A1, "application/json", b"{\"first\":1}");
+    entry.alg_type = "SHA_256";
+    mount(&server, 1, &[entry]).await;
+    let dir = Dir::new("underscore");
+    let lock = dir.file("tea.lock");
+    let output = sync(&server, &lock, &["--fetched-at", "2026-11-08T00:00:00Z"]);
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    let value = read_json(&lock);
+    let artifact = &value["artifacts"][0];
+    assert_eq!(artifact["integrity"], "Verified");
+    assert_eq!(artifact["checksums"][0]["algorithm"], "SHA-256");
 }
 
 #[tokio::test]

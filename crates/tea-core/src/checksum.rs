@@ -98,7 +98,7 @@ impl<'de> Deserialize<'de> for Checksum {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let wire = ChecksumWire::deserialize(deserializer)?;
         Self::new(
-            ChecksumAlgorithm::from_wire(&wire.alg_type),
+            ChecksumAlgorithm::from_wire_lenient(&wire.alg_type),
             &wire.alg_value,
         )
         .map_err(serde::de::Error::custom)

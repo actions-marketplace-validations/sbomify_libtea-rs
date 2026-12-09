@@ -22,7 +22,7 @@ server; see `docs/interoperability.md` for the servers it has been run against.
 | MSRV | 1.89, checked in CI (`rust 1.89.0` job) with the committed `Cargo.lock` |
 | MSRV policy | Latest stable minus about four releases; raised only in a minor release, and listed in `CHANGELOG.md` |
 | Edition | 2021 |
-| Versioning | CalVer `YY.MM.MICRO` (sbomify ADR-0002) from the release after 0.2.x; all crates share one version and the `v<version>` tag. Up to 0.2.x the libraries followed SemVer. `cargo semver-checks` still runs in CI, and API breaks are flagged as **breaking** in `CHANGELOG.md`. Items marked **Experimental** (HTTP cache, lock file, signature verification (`SignatureVerifier`, `KeyVerifier`) and format detection, `purl`, `vers`, `lifecycle`, `pep440`) may change in any release |
+| Versioning | CalVer `YY.MM.MICRO` (sbomify ADR-0002) from the release after 0.2.x; all crates share one version and the `v<version>` tag. Up to 0.2.x the libraries followed SemVer. `cargo semver-checks` still runs in CI, and API breaks are flagged as **breaking** in `CHANGELOG.md`. Items marked **Experimental** (HTTP cache, lock file, signature verification (`SignatureVerifier`, `KeyVerifier`) and format detection, `purl`, `vers`, `lifecycle`, `pep440`, `ChecksumAlgorithm::from_wire_lenient`) may change in any release |
 | `unsafe` | `#![forbid(unsafe_code)]` in every crate |
 | TLS | rustls with bundled `webpki-roots`; no system certificate store, so trust roots change only with a new release |
 
