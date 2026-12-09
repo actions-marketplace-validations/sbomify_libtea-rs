@@ -4,11 +4,11 @@
 [![crates.io: libtea-client](https://img.shields.io/crates/v/libtea-client?label=libtea-client)](https://crates.io/crates/libtea-client)
 [![docs.rs: libtea-core](https://img.shields.io/docsrs/libtea-core?label=docs.rs%20core)](https://docs.rs/libtea-core)
 [![docs.rs: libtea-client](https://img.shields.io/docsrs/libtea-client?label=docs.rs%20client)](https://docs.rs/libtea-client)
-[![CI](https://github.com/Mehrn0ush/libtea-rs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Mehrn0ush/libtea-rs/actions/workflows/ci.yml?query=branch%3Amain)
+[![CI](https://github.com/sbomify/libtea-rs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sbomify/libtea-rs/actions/workflows/ci.yml?query=branch%3Amain)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17030/badge)](https://www.bestpractices.dev/projects/17030)
 [![OpenSSF Baseline](https://www.bestpractices.dev/projects/17030/baseline)](https://www.bestpractices.dev/projects/17030)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Mehrn0ush/libtea-rs/badge)](https://scorecard.dev/viewer/?uri=github.com/Mehrn0ush/libtea-rs)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/sbomify/libtea-rs/badge)](https://scorecard.dev/viewer/?uri=github.com/sbomify/libtea-rs)
 
 Independent Rust client libraries and a command-line tool for the [Transparency Exchange API](https://github.com/CycloneDX/transparency-exchange-api) (TEA).
 
@@ -29,7 +29,7 @@ It is not a TEA server, does not sign or publish anything, does not scan for vul
 
 ## Install
 
-**Release binaries.** Each release has archives for seven targets (Linux gnu and musl on x86_64 and aarch64, macOS on x86_64 and aarch64, Windows x86_64), a `SHA256SUMS` file, a CycloneDX SBOM and a build-provenance attestation. Download from the [releases page](https://github.com/Mehrn0ush/libtea-rs/releases); [docs/installing.md](docs/installing.md) gives the checksum and attestation commands, which you should run before installing. Then `libtea --version` shows what you have.
+**Release binaries.** Each release has archives for seven targets (Linux gnu and musl on x86_64 and aarch64, macOS on x86_64 and aarch64, Windows x86_64), a `SHA256SUMS` file, a CycloneDX SBOM and a build-provenance attestation. Download from the [releases page](https://github.com/sbomify/libtea-rs/releases); [docs/installing.md](docs/installing.md) gives the checksum and attestation commands, which you should run before installing. Then `libtea --version` shows what you have.
 
 **From crates.io**, from `libtea-cli` 0.2.0 (0.1.x is not on crates.io). It needs Rust 1.89 or later:
 
@@ -42,7 +42,7 @@ This compiles the published source on your machine. Unlike the release binaries,
 **From a tag** (needs Rust 1.89 or later):
 
 ```sh
-cargo install --git https://github.com/Mehrn0ush/libtea-rs --tag v0.2.3 --locked libtea-cli
+cargo install --git https://github.com/sbomify/libtea-rs --tag v0.2.3 --locked libtea-cli
 ```
 
 This builds the `libtea` binary at the tagged release. Without `--tag` it builds the default branch. No checksum or attestation check is involved in this route either.
@@ -245,7 +245,7 @@ More examples that build: `crates/tea-client/examples/` and `crates/tea-core/exa
 The repository has a composite action that downloads a release of `libtea`, verifies it, and runs one command. Its scripts are tested against stubs, and it has been run from a workflow on Linux (x86_64 and arm64, gnu and musl), macOS, Windows and an Alpine container. Use 0.1.2 or later; earlier tags fail the checksum check on Windows.
 
 ```yaml
-- uses: Mehrn0ush/libtea-rs@<commit-sha-of-a-release-tag>
+- uses: sbomify/libtea-rs@<commit-sha-of-a-release-tag>
   with:
     version: "0.2.3"
     command: sync
@@ -296,7 +296,7 @@ cargo test --workspace --all-targets --locked
 
 ## Issues
 
-Report bugs and interoperability results as GitHub issues on [Mehrn0ush/libtea-rs](https://github.com/Mehrn0ush/libtea-rs). Do not post credentials or unfixed vulnerabilities.
+Report bugs and interoperability results as GitHub issues on [sbomify/libtea-rs](https://github.com/Mehrn0ush/libtea-rs). Do not post credentials or unfixed vulnerabilities.
 
 ## License
 
