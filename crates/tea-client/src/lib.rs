@@ -40,6 +40,7 @@
 #![warn(missing_docs)]
 
 mod cache;
+pub mod conformance;
 mod download;
 mod error;
 pub mod page_stream;
