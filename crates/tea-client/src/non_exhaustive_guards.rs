@@ -798,3 +798,78 @@ pub(crate) struct GuardKeyError;
 #[allow(dead_code)]
 #[cfg(feature = "signature-keys")]
 pub(crate) struct ControlKeyError;
+
+/// `conformance::CheckStatus` is `#[non_exhaustive]`: a match on every variant without a wildcard must not compile.
+///
+/// ```compile_fail,E0004
+/// fn f(x: libtea_client::conformance::CheckStatus) -> u8 {
+///     match x {
+///         libtea_client::conformance::CheckStatus::Pass => 0,
+///         libtea_client::conformance::CheckStatus::Fail => 0,
+///         libtea_client::conformance::CheckStatus::Skip => 0,
+///         libtea_client::conformance::CheckStatus::Warn => 0,
+///     }
+/// }
+/// ```
+#[allow(dead_code)]
+pub(crate) struct GuardCheckStatus;
+
+/// Control for `GuardCheckStatus`: the same arms plus a wildcard compile.
+///
+/// ```
+/// fn f(x: libtea_client::conformance::CheckStatus) -> u8 {
+///     match x {
+///         libtea_client::conformance::CheckStatus::Pass => 0,
+///         libtea_client::conformance::CheckStatus::Fail => 0,
+///         libtea_client::conformance::CheckStatus::Skip => 0,
+///         libtea_client::conformance::CheckStatus::Warn => 0,
+///         _ => 1,
+///     }
+/// }
+/// ```
+#[allow(dead_code)]
+pub(crate) struct ControlCheckStatus;
+
+/// `conformance::CheckResult` is `#[non_exhaustive]`: struct-update syntax must not compile.
+///
+/// ```compile_fail,E0639
+/// fn f(base: libtea_client::conformance::CheckResult) {
+///     let _ = libtea_client::conformance::CheckResult { message: base.message.clone(), ..base };
+/// }
+/// ```
+#[allow(dead_code)]
+pub(crate) struct GuardCheckResult;
+
+/// Control for `GuardCheckResult`: the field read and a `..` pattern compile.
+///
+/// ```
+/// fn f(base: libtea_client::conformance::CheckResult) {
+///     let kept = base.message.clone();
+///     let libtea_client::conformance::CheckResult { message, .. } = base;
+///     let _ = (kept, message);
+/// }
+/// ```
+#[allow(dead_code)]
+pub(crate) struct ControlCheckResult;
+
+/// `conformance::Context` is `#[non_exhaustive]`: struct-update syntax must not compile.
+///
+/// ```compile_fail,E0639
+/// fn f(base: libtea_client::conformance::Context) {
+///     let _ = libtea_client::conformance::Context { tei: base.tei.clone(), ..base };
+/// }
+/// ```
+#[allow(dead_code)]
+pub(crate) struct GuardConformanceContext;
+
+/// Control for `GuardConformanceContext`: the field read and a `..` pattern compile.
+///
+/// ```
+/// fn f(base: libtea_client::conformance::Context) {
+///     let kept = base.tei.clone();
+///     let libtea_client::conformance::Context { tei, .. } = base;
+///     let _ = (kept, tei);
+/// }
+/// ```
+#[allow(dead_code)]
+pub(crate) struct ControlConformanceContext;
